@@ -110,7 +110,7 @@ td.nz{color:var(--teal)}
 .rules th{text-align:left}
 ul{padding-left:20px;margin:6px 0}
 li{margin:4px 0}
-@media(min-width:900px){body{display:flex;flex-direction:column}.app{flex:1;min-height:0}.panel{overflow:auto}}
+@media(min-width:900px){body{display:flex;flex-direction:column}.app{flex:1;min-height:0}.panel{overflow:auto}.tabs{flex-wrap:wrap;overflow-x:visible}}
 @media(max-width:899px){.app{grid-template-columns:minmax(0,1fr)}.mapbox{flex:none;height:62svh;max-height:620px;min-height:340px}.panel{border-left:0;border-top:1px solid var(--line)}.ctl{margin-left:0}}
 @media(max-width:600px){.chips{flex-wrap:nowrap;overflow-x:auto;right:62px;touch-action:pan-x}.inst{grid-template-columns:repeat(3,minmax(0,1fr))}.inst .meas{grid-column:1/-1;min-height:50px}.inst b{font-size:17px}.inst>div{padding:7px 9px}.dial{display:none}.legend{width:150px}.top p{display:none}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);flex:none;color:var(--mute);font-weight:400}.stack td:first-child{font-size:15px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
@@ -141,6 +141,7 @@ li{margin:4px 0}
         <button data-k="wind">Wind: arrows</button>
         <button data-k="zones">Zones</button>
         <button data-k="track">Storm track</button>
+        <button data-k="danger">Danger area</button>
         <button data-k="hidden" class="hid">Hidden mode</button>
         <button data-k="cam">View: fit</button>
       </div>
@@ -175,7 +176,7 @@ li{margin:4px 0}
       <p class="note">A rising curve means the wind is veering; a falling one means it is backing. White dots are your observations.</p>
       <div class="fig"><canvas id="cD"></canvas></div>
       <h3>Met log (<span id="logN">0</span>)</h3>
-      <div class="scroll"><table><thead><tr><th>Time</th><th>Baro</th><th>Δp</th><th>Wind</th><th>kt</th><th>Bft</th><th>Shift</th></tr></thead><tbody id="logBody"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Baro</th><th>Δp</th><th>Wind</th><th>kt</th><th>Bft</th><th>Shift</th><th>Swell</th></tr></thead><tbody id="logBody"></tbody></table></div>
       <div class="row"><button class="btn" id="copyB">Copy CSV</button><button class="btn" id="clrB">Clear log</button></div>
     </section>
 
@@ -267,6 +268,7 @@ const gauss=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const BASE={N:{lat:15,lon:132},S:{lat:-15,lon:116}};
 const REL={N:{danger:45,nav:135,ahead:112.5},S:{danger:315,nav:225,ahead:247.5}};
+const DA_RULE=[100,200,300],SWELL_MAX=1000;
 const ZN={danger:'Dangerous semicircle',nav:'Navigable semicircle',ahead:'In path, ahead of centre',behind:'In path, behind centre',unknown:'Not yet clear'};
 const ZC={danger:'tag-danger',nav:'tag-nav',ahead:'tag-path',behind:'tag-path',unknown:''};
 const SCN=[
@@ -284,11 +286,13 @@ function fresh(){return {v:1,hemi:'N',t:0,startH:6,q:-1,
  st:{x:0,y:0,hd:290,base:12,spd:12,pc:960,rmax:25,recurve:false,recAt:12,trail:[]},
  sh:{x:0,y:0,c:20,v:0,eff:0,trail:[]},
  log:[],baro:[],diurnal:true,noise:true,auto:true,autoInt:1,lastAuto:-99,
- hidden:false,lay:{heat:true,iso:true,wind:1,zones:true,track:true},
+ hidden:false,lay:{heat:true,iso:true,wind:1,zones:true,track:true,danger:false},
  rule:null,minR:1e9,maxW:0,lvl:0,eye:false,score:{ok:0,n:0},quiz:null,scen:'danger'};}
 
 /* ---------- physics ---------- */
-function prm(){const dp=Math.max(2,PN-S.st.pc),B=clamp(1.5+(980-S.st.pc)/120,1.2,2.2);return {dp,B,vmax:0.85*Math.sqrt(B*dp*100/(RHO*Math.E))*KT};}
+/* Max wind from Atkinson & Holliday (1977), the western North Pacific pressure–wind relation: 1-min Vmax = 6.7(1010 − Pc)^0.644 kt.
+   Converted to a 10-min mean at sea with the WMO factor 0.93, the averaging period mariners' warnings use. Holland's B is then chosen to give that Vmax. */
+function prm(){const dp=Math.max(2,PN-S.st.pc),vt=0.93*6.7*Math.pow(dp,0.644)/KT,B=clamp((vt/0.85)**2*RHO*Math.E/(dp*100),1,2.5);return {dp,B,vmax:0.85*Math.sqrt(B*dp*100/(RHO*Math.E))*KT};}
 function xr(r){return Math.pow(S.st.rmax/Math.max(r,0.3),PR.B);}
 function vsym(r){const x=xr(r);return PR.vmax*Math.sqrt(x*Math.exp(1-x));}
 function pres(r){return S.st.pc+PR.dp*Math.exp(-xr(r));}
@@ -301,6 +305,15 @@ function wind(x,y){
  return {spd:Math.hypot(u,w),from:n360(Math.atan2(u,w)/DEG+180),r};
 }
 function rAt(k){if(PR.vmax<=k)return 0;let lo=S.st.rmax,hi=3000;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(vsym(m)>k)lo=m;else hi=m;}return lo;}
+/* outermost radius of k-kt wind along a bearing, including the forward-motion asymmetry */
+function rKt(k,b){const st=S.st,f=r=>wind(st.x+r*Math.sin(b*DEG),st.y+r*Math.cos(b*DEG)).spd;let lo=st.rmax,hi=1500;if(f(lo)<k)return 0;if(f(hi)>=k)return hi;for(let i=0;i<28;i++){const m=(lo+hi)/2;if(f(m)>=k)lo=m;else hi=m;}return lo;}
+/* advisory-style radii: max extent in the NE, SE, SW and NW quadrants */
+function radii(k){return [0,90,180,270].map(q=>{let m=0;for(let b=q+5;b<q+90;b+=10)m=Math.max(m,rKt(k,b));return m;});}
+/* forecast danger area: 34-kt radius plus the track-error allowance of the mariner's rule */
+const daBuf=h=>{const a=[0,...DA_RULE],i=Math.min(2,Math.floor(h/24));return a[i]+(a[i+1]-a[i])*(h-24*i)/24;};
+function dangerPts(fc){const r0=Math.max(...radii(34));if(!r0)return null;const P=[{h:0,x:S.st.x,y:S.st.y,r:r0}];for(let h=1;h<=72;h++)P.push({h,x:fc[h-1].x,y:fc[h-1].y,r:r0+daBuf(h)});return P;}
+function dangerEntry(){const P=dangerPts(forecast());if(!P)return null;const sh=S.sh,vx=sh.eff*Math.sin(sh.c*DEG),vy=sh.eff*Math.cos(sh.c*DEG);
+ for(const p of P){if(Math.hypot(sh.x+vx*p.h-p.x,sh.y+vy*p.h-p.y)<p.r)return {h:p.h,r0:P[0].r};}return {h:null,r0:P[0].r};}
 function advance(st,t,dt){
  const N=S.hemi==='N';
  if(st.recurve&&t>=st.recAt){const tg=N?45:135,rem=N?n360(tg-st.hd):n360(st.hd-tg);if(rem>0.5&&rem<200){const k=Math.min(rem,3*dt);st.hd=n360(st.hd+(N?k:-k));}st.spd+=(st.base*1.6-st.spd)*Math.min(1,0.08*dt);}
@@ -329,9 +342,10 @@ function simulate(h){
   if(S.auto&&S.t-S.lastAuto>=S.autoInt-1e-6)measure(true);
  }
 }
+function swellNow(){const sh=S.sh,dx=S.st.x-sh.x,dy=S.st.y-sh.y,d=Math.hypot(dx,dy);return d<2*S.st.rmax||d>SWELL_MAX?null:n360(Math.atan2(dx,dy)/DEG);}
 function measure(auto){
- const sh=S.sh,w=wind(sh.x,sh.y),z=S.noise;
- const m={t:S.t,x:sh.x,y:sh.y,p:pres(w.r)+diur(S.t)+(z?gauss()*0.15:0),from:n360(w.from+(z?gauss()*1.5:0)),kt:Math.max(0,w.spd*(1+(z?gauss()*0.04:0)))};
+ const sh=S.sh,w=wind(sh.x,sh.y),z=S.noise,sw=swellNow();
+ const m={t:S.t,x:sh.x,y:sh.y,p:pres(w.r)+diur(S.t)+(z?gauss()*0.15:0),from:n360(w.from+(z?gauss()*1.5:0)),kt:Math.max(0,w.spd*(1+(z?gauss()*0.04:0))),sw:sw==null?null:n360(sw+(z?gauss()*8:0))};
  S.log.push(m);if(S.log.length>500)S.log.shift();
  if(auto)S.lastAuto=S.t;else toast('Obs: '+fx(m.p,1)+' hPa, wind '+f3(m.from)+' '+Math.round(m.kt)+' kt');
  chartsDirty=true;if(!quiet){renderLog();renderAna();}
@@ -364,10 +378,13 @@ function tparts(t){const tm=Math.round((S.startH+t)*60);return {d:Math.floor(tm/
 const clk=t=>{const p=tparts(t);return (p.d>1?'D'+p.d+' ':'')+pad(p.hh)+':'+pad(p.mm);};
 function ll(x,y){const b=BASE[S.hemi],cl=Math.cos(b.lat*DEG),la=b.lat+y/60,lo=b.lon+x/(60*cl);const f=(v,p,n,w)=>{const a=Math.abs(v),d=Math.floor(a);return String(d).padStart(w,'0')+'°'+((a-d)*60).toFixed(1).padStart(4,'0')+"'"+(v>=0?p:n);};return f(la,'N','S',2)+' '+f(lo,'E','W',3);}
 const dms=(v,p,n)=>{const a=Math.abs(v),d=Math.floor(a+1e-9),m=Math.round((a-d)*60);return d+'°'+(m?pad(m)+"'":'')+(v>=0?p:n);};
-function cls(){const v=PR.vmax;return v<34?'Tropical depression':v<48?'Tropical storm':v<64?'Severe tropical storm':S.hemi==='N'?'Typhoon / hurricane':'Severe tropical cyclone';}
+const vmx=()=>PR.vmax+0.6*S.st.spd;
+function cls(){const v=vmx();
+ if(S.hemi==='N')return v<34?'Tropical depression':v<48?'Tropical storm':v<64?'Severe tropical storm':v<85?'Typhoon':v<105?'Very strong typhoon':'Violent typhoon';
+ return v<34?'Tropical low':v<48?'Tropical cyclone, cat. 1':v<64?'Tropical cyclone, cat. 2':v<86?'Severe tropical cyclone, cat. 3':v<108?'Severe tropical cyclone, cat. 4':'Severe tropical cyclone, cat. 5';}
 
 /* ---------- map drawing ---------- */
-const cv=$('map'),g=cv.getContext('2d');let W=0,H=0;
+const cv=$('map'),g=cv.getContext('2d');let W=0,H=0,DPR=1;
 const sx=x=>(x-cam.x)*cam.s+W/2,sy=y=>H/2-(y-cam.y)*cam.s,wx=px=>(px-W/2)/cam.s+cam.x,wy=py=>(H/2-py)/cam.s+cam.y;
 const pol=(X,Y,b,r)=>[X+r*Math.sin(b*DEG),Y-r*Math.cos(b*DEG)];
 const STOPS=[[0,59,79,216,0],[14,59,79,216,0],[22,59,79,216,.32],[30,79,193,198,.42],[34,247,228,99,.48],[48,243,154,43,.52],[64,232,69,44,.58],[90,176,24,106,.62],[140,110,10,80,.66]];
@@ -375,8 +392,8 @@ const LUT=[];for(let k=0;k<=140;k++){let i=0;while(i<STOPS.length-2&&k>STOPS[i+1
 const col=k=>LUT[clamp(Math.round(k),0,140)];
 const css=k=>{if(k<16)return 'rgba(170,181,221,.55)';const c=col(k);return `rgb(${c[0]},${c[1]},${c[2]})`;};
 const hm=document.createElement('canvas'),hx=hm.getContext('2d');
-function resize(){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);camSnap=true;}
-function label(t,x,y,al,c){if(al==='center'){const hw=g.measureText(t).width/2+4;x=clamp(x,hw,W-hw);y=clamp(y,56,H-50);}g.textAlign=al||'left';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=4;g.strokeStyle='rgba(11,20,51,.92)';g.strokeText(t,x,y);g.fillStyle=c||'#eef2ff';g.fillText(t,x,y);}
+function resize(){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);DPR=d;W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);camSnap=true;}
+function label(t,x,y,al,c){if(al==='center'){const hw=g.measureText(t).width/2+4;x=clamp(x,hw,W-hw);y=clamp(y,56,H-50);}g.save();g.setLineDash([]);g.textAlign=al||'left';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=4;g.strokeStyle='rgba(11,20,51,.92)';g.strokeText(t,x,y);g.fillStyle=c||'#eef2ff';g.fillText(t,x,y);g.restore();}
 function camUpdate(){
  const sh=S.sh,st=S.st;let tx,ty,ts=cam.s;
  if(cam.mode==='fit'&&!S.hidden){const m=110,ax=Math.abs(sh.x-st.x)+2*m,ay=Math.abs(sh.y-st.y)+2*m;ts=clamp(Math.min(W/ax,H/ay),W/1800,W/260);tx=(sh.x+st.x)/2;ty=(sh.y+st.y)/2;}
@@ -436,12 +453,22 @@ function barb(px,py,w){
  if(n>=5){if(!pos)pos=4;const a=at(pos);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(a[0]+qx*5+dx*1.5,a[1]+qy*5+dy*1.5);g.stroke();}
 }
 function drawWind(){const sp=clamp(Math.min(W,H)/9,40,64);g.lineCap='round';for(let py=sp*.7;py<H;py+=sp)for(let px=sp*.6;px<W;px+=sp){const w=wind(wx(px),wy(py));S.lay.wind===2?barb(px,py,w):arrow(px,py,w);}g.lineCap='butt';}
-function drawTrack(){
- const st=S.st,fc=forecast();g.lineWidth=2;g.strokeStyle='rgba(238,242,255,.75)';g.beginPath();
+function drawTrack(fc){
+ const st=S.st;g.lineWidth=2;g.strokeStyle='rgba(238,242,255,.75)';g.beginPath();
  st.trail.forEach((p,i)=>{const x=sx(p[0]),y=sy(p[1]);i?g.lineTo(x,y):g.moveTo(x,y);});g.lineTo(sx(st.x),sy(st.y));g.stroke();
  g.setLineDash([7,6]);g.beginPath();g.moveTo(sx(st.x),sy(st.y));fc.forEach(p=>g.lineTo(sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);
  g.font='600 12px "Red Hat Text",sans-serif';
  [12,24,48,72].forEach(hh=>{const p=fc[hh-1],x=sx(p.x),y=sy(p.y);g.beginPath();g.arc(x,y,4,0,7);g.fillStyle='#eef2ff';g.fill();label('+'+hh+' h',x+8,y);});
+}
+const da=document.createElement('canvas'),dg=da.getContext('2d');
+function drawDanger(fc){
+ const P=dangerPts(fc);if(!P)return;const path=(c,sh)=>{c.beginPath();for(let i=0;i<P.length;i+=(i<24?2:3)){const p=P[i],X=sx(p.x),Y=sy(p.y),r=Math.max(0,p.r*cam.s-sh);c.moveTo(X+r,Y);c.arc(X,Y,r,0,2*Math.PI);}const p=P[P.length-1],X=sx(p.x),Y=sy(p.y),r=Math.max(0,p.r*cam.s-sh);c.moveTo(X+r,Y);c.arc(X,Y,r,0,2*Math.PI);};
+ path(g,0);g.fillStyle='rgba(243,154,43,.10)';g.fill();
+ const w=Math.round(W*DPR),h=Math.round(H*DPR);if(da.width!==w||da.height!==h){da.width=w;da.height=h;}
+ dg.setTransform(DPR,0,0,DPR,0,0);dg.clearRect(0,0,W,H);dg.fillStyle='#0b1433';path(dg,0);dg.fill();dg.globalCompositeOperation='destination-out';path(dg,5.5);dg.fill();
+ dg.globalCompositeOperation='source-atop';dg.fillStyle='#ffb347';path(dg,1.5);dg.fill();dg.fillStyle='#0b1433';path(dg,4);dg.fill();dg.globalCompositeOperation='source-over';
+ g.drawImage(da,0,0,W,H);
+ g.font='700 13px "Red Hat Display",sans-serif';const q=P[48],e=pol(sx(q.x),sy(q.y),S.st.hd+(S.hemi==='N'?-90:90),q.r*cam.s*.62);label('Danger area (34 kt + '+DA_RULE.join('/')+' nm)',e[0],e[1],'center','#ffc27a');
 }
 function drawStorm(){
  const st=S.st,X=sx(st.x),Y=sy(st.y),s=S.hemi==='N'?1:-1,R=st.rmax*cam.s;
@@ -469,7 +496,8 @@ function draw(){
  if(!W)return;if(!drag||drag.k==='pan')camUpdate();
  g.fillStyle='#0b1433';g.fillRect(0,0,W,H);const show=!S.hidden;
  if(show&&S.lay.heat)drawHeat();drawGrid();
- if(show&&S.lay.zones)drawZones();if(show&&S.lay.iso)drawIso();if(show&&S.lay.wind)drawWind();if(show&&S.lay.track)drawTrack();if(show)drawStorm();
+ const fc=show&&(S.lay.track||S.lay.danger)?forecast():null;
+ if(show&&S.lay.danger)drawDanger(fc);if(show&&S.lay.zones)drawZones();if(show&&S.lay.iso)drawIso();if(show&&S.lay.wind)drawWind();if(show&&S.lay.track)drawTrack(fc);if(show)drawStorm();
  drawObs();drawShip();drawScale();
 }
 
@@ -496,8 +524,8 @@ function renderLog(){
  const L=S.log,s0=Math.max(0,L.length-80),N=S.hemi==='N';let h='';
  for(let i=L.length-1;i>=s0;i--){const m=L[i],pv=L[i-1],dd=pv?dA(m.from,pv.from):null,dp=pv?m.p-pv.p:null;
   const sh=dd==null?'—':Math.abs(dd)<3?'steady':(dd>0?'veer ':'back ')+sg(dd,0)+'°',cl=dd==null||Math.abs(dd)<3?'':((dd>0)===N?'dz':'nz');
-  h+=`<tr><td>${clk(m.t)}</td><td>${fx(m.p,1)}</td><td>${dp==null?'—':sg(dp,1)}</td><td>${f3(m.from)} ${pt(m.from)}</td><td>${Math.round(m.kt)}</td><td>${bft(m.kt)}</td><td class="${cl}">${sh}</td></tr>`;}
- $('logBody').innerHTML=h||'<tr><td colspan="7">No observations yet.</td></tr>';$('logN').textContent=L.length;
+  h+=`<tr><td>${clk(m.t)}</td><td>${fx(m.p,1)}</td><td>${dp==null?'—':sg(dp,1)}</td><td>${f3(m.from)} ${pt(m.from)}</td><td>${Math.round(m.kt)}</td><td>${bft(m.kt)}</td><td class="${cl}">${sh}</td><td>${m.sw==null?'—':f3(m.sw)}</td></tr>`;}
+ $('logBody').innerHTML=h||'<tr><td colspan="8">No observations yet.</td></tr>';$('logN').textContent=L.length;
 }
 function bbRows(m){const g1=S.hemi==='N'?1:-1,a=n360(m.from+g1*90),b=n360(m.from+g1*135);return `<dt>Centre bearing</dt><dd>≈ ${f3(m.from+g1*112.5)}</dd><dt>8–12 point range</dt><dd>${g1>0?f3(a)+' – '+f3(b):f3(b)+' – '+f3(a)}</dd>`;}
 function renderAna(){
@@ -532,9 +560,14 @@ function renderTruth(){
 function outs(){
  $('crsO').textContent=f3(S.sh.c);$('spdO').textContent=fx(S.sh.v,1)+' kt';$('pcO').textContent=S.st.pc+' hPa';$('rmaxO').textContent=S.st.rmax+' nm';
  $('hdO').textContent=f3(S.st.hd);$('svO').textContent=S.st.base+' kt';$('recAtO').textContent='T+'+S.st.recAt+' h';
- const r=[34,48,64].map(k=>{const v=rAt(k);return v?Math.round(v):'—';});
- $('stInfo').innerHTML=`<dl class="kv"><dt>Max wind</dt><dd>≈ ${Math.round(PR.vmax)} kt · Bft ${bft(PR.vmax)}</dd><dt>Class</dt><dd>${cls()}</dd><dt>34 / 48 / 64 kt radius</dt><dd>${r.join(' / ')} nm</dd></dl><p class="note">Radii are for the symmetric profile; forward motion makes them wider on the dangerous side.</p>`;
+ renderStorm();
  $('ruleCard').hidden=!S.rule;$('ruleTxt').textContent=`Rule on: the wind is held on the ${S.hemi==='N'?'starboard':'port'} bow (≈45°); the course turns as the wind shifts.`;
+}
+function renderStorm(){
+ const rows=[34,50,64].map(k=>`<tr><td>${k} kt</td>${radii(k).map(v=>`<td>${v?Math.round(v/5)*5:'—'}</td>`).join('')}</tr>`).join('');
+ $('stInfo').innerHTML=`<dl class="kv"><dt>Max sustained wind</dt><dd>≈ ${Math.round(vmx())} kt · Bft ${bft(vmx())}</dd><dt>Class (${S.hemi==='N'?'RSMC Tokyo':'Australian scale'})</dt><dd>${cls()}</dd></dl>
+ <div class="scroll"><table class="rad"><thead><tr><th>Wind radii (nm)</th><th>NE</th><th>SE</th><th>SW</th><th>NW</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <p class="note">Largest extent in each quadrant, as JTWC and NHC warnings report it. Forward motion makes the radii larger on the dangerous side.</p>`;
 }
 function syncChips(){
  document.querySelectorAll('#layers button').forEach(b=>{const k=b.dataset.k;
@@ -560,6 +593,7 @@ function renderLive(){
  if(document.activeElement!==$('hd')){$('hd').value=Math.round(S.st.hd);$('hdO').textContent=f3(S.st.hd);}
  if(S.rule&&document.activeElement!==$('crs')){$('crs').value=Math.round(sh.c);$('crsO').textContent=f3(sh.c);}
  if(!$('p-ana').hidden)renderTruth();
+ if(!$('p-storm').hidden&&S.t!==renderLive.st){renderLive.st=S.t;renderStorm();}
 }
 let tT=0;function toast(m,warn){if(quiet)return;const e=$('toast');e.textContent=m;e.className='toast on'+(warn?' warn':'');clearTimeout(tT);tT=setTimeout(()=>{e.className='toast';},2800);}
 function setHidden(v){S.hidden=v;S.quiz=null;syncChips();$('hidChk').checked=v;renderAna();renderTruth();toast(v?'Hidden mode: decide from your observations only':'Storm revealed');}
@@ -588,7 +622,7 @@ $('meas2').addEventListener('click',()=>measure(false));
 $('auto').addEventListener('change',e=>{S.auto=e.target.checked;S.lastAuto=S.t;});
 $('autoInt').addEventListener('change',e=>{S.autoInt=+e.target.value;});
 $('clrB').addEventListener('click',()=>{S.log=[];renderLog();renderAna();chartsDirty=true;drawCharts();});
-$('copyB').addEventListener('click',async()=>{const rows=['time,T_h,baro_hPa,wind_dir,wind_kt,bft,position'].concat(S.log.map(m=>[clk(m.t),m.t.toFixed(2),m.p.toFixed(1),Math.round(m.from),Math.round(m.kt),bft(m.kt),'"'+ll(m.x,m.y)+'"'].join(',')));try{await navigator.clipboard.writeText(rows.join('\n'));toast('Log copied to clipboard');}catch(err){toast('Could not copy',true);}});
+$('copyB').addEventListener('click',async()=>{const rows=['time,T_h,baro_hPa,wind_dir,wind_kt,bft,swell_dir,position'].concat(S.log.map(m=>[clk(m.t),m.t.toFixed(2),m.p.toFixed(1),Math.round(m.from),Math.round(m.kt),bft(m.kt),m.sw==null?'':Math.round(m.sw),'"'+ll(m.x,m.y)+'"'].join(',')));try{await navigator.clipboard.writeText(rows.join('\n'));toast('Log copied to clipboard');}catch(err){toast('Could not copy',true);}});
 const bind=(id,fn)=>$(id).addEventListener('input',e=>{fn(+e.target.value);outs();});
 bind('crs',v=>{S.sh.c=v;S.rule=null;});bind('spd',v=>{S.sh.v=v;});bind('pc',v=>{S.st.pc=v;PR=prm();});bind('rmax',v=>{S.st.rmax=v;});bind('hd',v=>{S.st.hd=v;});bind('sv',v=>{S.st.base=v;});bind('recAt',v=>{S.st.recAt=v;});
 $('rec').addEventListener('change',e=>{S.st.recurve=e.target.checked;});
