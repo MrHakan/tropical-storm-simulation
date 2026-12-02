@@ -22,10 +22,15 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test the engine
+        run: node --test tests/engine.test.js
       - name: Collect site files
         run: |
           mkdir -p _site
-          cp index.html .nojekyll _site/
+          cp -r index.html css js sw.js manifest.webmanifest icon.svg .nojekyll _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

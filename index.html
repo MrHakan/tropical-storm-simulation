@@ -3,766 +3,152 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TRS Storm Simulator</title>
+<title>TRS Simulator: tropical revolving storm trainer</title>
+<meta name="description" content="Interactive tropical revolving storm trainer for deck officers and cadets. Veering and backing, Buys Ballot, dangerous and navigable semicircles, avoiding action. English and Turkish.">
+<meta name="theme-color" content="#0b1a2b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-/* VOICE everyday learning tool for a deck cadet: calm, exact, bridge-instrument clarity
-   IDEA a night-mode weather chart / ECDIS plot with the ship's barograph and log beside it
-   PICTURE the live storm chart: isobars, wind field, wind-strength colour, semicircles and quadrant, own ship
-   COLOUR navy chart ground; wind scale blue → teal → yellow → red; yellow for own ship and own observations
-   TYPE Red Hat Display for figures and titles + Red Hat Text
-   LAYOUT laptop: chart left with instrument strip under it, tabbed panel right; phone: title, chart, instruments, tabs */
-:root{color-scheme:dark;--bg:#0b1433;--p1:#111b45;--p2:#18245a;--line:#2a3a78;--ink:#eef2ff;--mute:#aab5dd;--teal:#4fc1c6;--yel:#f7e463;--org:#f39a2b;--red:#ff7a66}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
-h1,h3,.num,.verdict{font-family:"Red Hat Display",system-ui,sans-serif}
-button,select,input{font:inherit;color:inherit}
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px max(16px,2vw);background:var(--p1);border-bottom:1px solid var(--line)}
-.top h1{margin:0;font-size:clamp(24px,2.6vw,32px);line-height:1.05;letter-spacing:-.02em;font-weight:800}
-.top p{margin:3px 0 0;color:var(--mute);font-size:14px}
-.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.btn,.seg button{min-height:44px;padding:0 14px;background:var(--p2);border:1px solid var(--line);border-radius:10px;cursor:pointer;font-weight:600;font-size:15px;white-space:nowrap}
-.seg button{border:0;border-radius:0}
-.btn:hover,.seg button:hover{border-color:var(--teal)}
-.seg button[aria-pressed=true]{background:var(--teal);color:#071230}
-.pri{background:var(--yel);color:#121a3a;border-color:var(--yel)}
-.pri:hover{border-color:#fff}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
-select{min-height:44px;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px}
-.clock{font:600 15px "Red Hat Display",sans-serif;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
-.app{display:grid;grid-template-columns:minmax(0,1fr) 410px}
-.mapcol{display:flex;flex-direction:column;min-height:0}
-.mapbox{position:relative;flex:1;min-height:380px;overflow:hidden}
-.mapbox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
-.chips{position:absolute;left:10px;top:10px;right:64px;display:flex;flex-wrap:wrap;gap:6px}
-.chips button{flex:none;min-height:36px;padding:0 12px;border-radius:18px;background:rgba(11,20,51,.86);border:1px solid var(--line);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.chips button[aria-pressed=true]{background:rgba(79,193,198,.24);border-color:var(--teal)}
-.chips .hid[aria-pressed=true]{background:rgba(247,228,99,.22);border-color:var(--yel)}
-.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
-.zoom button{width:44px;height:44px;border-radius:10px;background:rgba(11,20,51,.86);border:1px solid var(--line);font-size:22px;font-weight:700;cursor:pointer}
-.legend{position:absolute;left:10px;bottom:10px;width:196px;padding:6px 10px 4px;background:rgba(11,20,51,.86);border:1px solid var(--line);border-radius:10px;font-size:12px;color:var(--mute);pointer-events:none}
-.legend .bar{height:8px;border-radius:4px;margin:4px 0 2px;background:linear-gradient(90deg,rgba(59,79,216,0) 0%,rgba(59,79,216,0) 15.5%,#3b4fd8 24%,#4fc1c6 33%,#f7e463 38%,#f39a2b 53%,#e8452c 71%,#b0186a 100%)}
-.legend .tk{position:relative;height:15px}
-.legend .tk span{position:absolute;transform:translateX(-50%)}
-.toast{position:absolute;left:50%;top:58px;transform:translateX(-50%);max-width:88%;padding:9px 14px;border-radius:10px;background:var(--p2);border:1px solid var(--teal);font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s;text-align:center}
-.toast.on{opacity:1}
-.toast.warn{border-color:var(--org);background:#3a2414}
-.inst{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:1px;background:var(--line);border-top:1px solid var(--line)}
-.inst>div{background:var(--p1);padding:8px 12px;display:flex;gap:10px;align-items:center}
-.inst .lab{display:block;color:var(--mute);font-size:13px}
-.inst b{display:block;font:700 20px/1.15 "Red Hat Display",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-.inst small{display:block;color:var(--mute);font-size:13px;white-space:nowrap}
-.inst .meas{border-radius:0;border:0;min-height:64px;padding:0 24px;font-size:17px}
-.panel{background:var(--p1);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-.tabs{flex:none;display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--p1);position:sticky;top:0;z-index:2}
-.tabs button{flex:none;min-height:42px;padding:0 13px;border-radius:9px;border:1px solid transparent;background:none;color:var(--mute);font-weight:600;font-size:15px;cursor:pointer}
-.tabs button[aria-selected=true]{background:var(--p2);color:var(--ink);border-color:var(--line)}
-.pane{flex:none;padding:12px 16px 28px}
-.pane[hidden]{display:none}
-.pane h3{margin:16px 0 6px;font-size:18px;letter-spacing:-.01em}
-.card h3{margin-top:2px}
-.pane p{margin:6px 0}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
-.field{margin:14px 0}
-.field label{display:flex;justify-content:space-between;gap:8px;font-weight:600}
-.field output{font:700 16px "Red Hat Display",sans-serif;color:var(--yel);white-space:nowrap;font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;height:36px;accent-color:var(--teal);margin:2px 0}
-.chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
-.chk input{width:22px;height:22px;flex:none;accent-color:var(--teal)}
-.card{background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
-.card.warn{border-color:var(--org)}
-.verdict{margin:2px 0 6px;font-size:26px;line-height:1.1;font-weight:800;letter-spacing:-.015em}
-.tag-danger{color:var(--red)}
-.tag-nav{color:var(--teal)}
-.tag-path{color:var(--yel)}
-.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:8px 0;font-size:15px}
-.kv dt{color:var(--mute)}
-.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-.note{color:var(--mute);font-size:14px}
-.big{font-size:17px}
-.big b{font-size:24px;color:var(--yel);margin-left:6px}
-.ok{color:var(--teal);font-weight:600}
-.bad{color:var(--red);font-weight:600}
-.qz{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
-.qz .btn{white-space:normal;line-height:1.2;padding:8px 10px;text-align:left}
-.fig{position:relative;height:150px;margin:6px 0 10px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
-.fig canvas{position:absolute;inset:0;width:100%;height:100%}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-th{color:var(--mute);font-weight:600}
-td:first-child,th:first-child{text-align:left}
-td.dz{color:var(--red)}
-td.nz{color:var(--teal)}
-.scen{display:grid;gap:8px}
-.scen button{text-align:left;padding:11px 14px;border-radius:12px;background:var(--p2);border:1px solid var(--line);cursor:pointer}
-.scen button:hover{border-color:var(--teal)}
-.scen button b{display:block;font-size:16px}
-.scen button span{display:block;color:var(--mute);font-size:14px;line-height:1.35}
-.scen button[aria-current=true]{border-color:var(--yel)}
-.rules td{white-space:normal;text-align:left;vertical-align:top;color:var(--mute);font-size:14px}
-.rules td:first-child{color:var(--ink);font-weight:600}
-.rules[data-h=N] td:nth-child(2),.rules[data-h=S] td:nth-child(3){color:var(--ink);background:rgba(79,193,198,.09)}
-.rules th{text-align:left}
-ul{padding-left:20px;margin:6px 0}
-a{color:var(--teal)}
-.refs li{font-size:14px;color:var(--mute)}
-.pid td,.pid th{text-align:left}
-.pid td:last-child,.pid th:last-child{text-align:right}
-li{margin:4px 0}
-@media(min-width:900px){body{display:flex;flex-direction:column}.app{flex:1;min-height:0}.panel{overflow:auto}.tabs{flex-wrap:wrap;overflow-x:visible}}
-@media(max-width:899px){.app{grid-template-columns:minmax(0,1fr)}.mapbox{flex:none;height:62svh;max-height:620px;min-height:340px}.panel{border-left:0;border-top:1px solid var(--line)}.ctl{margin-left:0}}
-@media(max-width:600px){.chips{flex-wrap:nowrap;overflow-x:auto;right:62px;touch-action:pan-x}.inst{grid-template-columns:repeat(3,minmax(0,1fr))}.inst .meas{grid-column:1/-1;min-height:50px}.inst b{font-size:17px}.inst>div{padding:7px 9px}.dial{display:none}.legend{width:150px}.top p{display:none}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);flex:none;color:var(--mute);font-weight:400}.stack td:first-child{font-size:15px}}
-@media(prefers-reduced-motion:reduce){.toast{transition:none}}
-</style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow+Semi+Condensed:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top">
-  <div>
-    <h1>TRS Storm Simulator</h1>
-    <p>Position the ship, read the barometer and wind, and work out your semicircle from veering or backing.</p>
+  <div class="brand">
+    <svg class="mark" viewBox="-24 -24 48 48" width="40" height="40" aria-hidden="true"><circle r="6.5" fill="none" stroke="currentColor" stroke-width="3.2"/><path d="M0-6.5C8-8 15-15 16-23M0 6.5C-8 8-15 15-16 23" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
+    <div>
+      <h1 data-i18n="title">TRS Simulator</h1>
+      <p data-i18n="tagline"></p>
+    </div>
   </div>
   <div class="ctl">
-    <div class="seg" role="group" aria-label="Hemisphere"><button id="hN">Northern</button><button id="hS">Southern</button></div>
-    <button class="btn pri" id="play">Play</button>
-    <select id="rate" aria-label="Simulation speed"><option value="0.25">0.25 h/s</option><option value="0.5" selected>0.5 h/s</option><option value="1">1 h/s</option><option value="2">2 h/s</option><option value="4">4 h/s</option></select>
-    <button class="btn" id="stepB">+1 h</button>
+    <div class="seg" role="group" data-i18n-aria="hemi.aria"><button id="hN" data-i18n="hemi.N"></button><button id="hS" data-i18n="hemi.S"></button></div>
+    <div class="seg lang" role="group" data-i18n-aria="lang.aria"><button data-lang="en" lang="en">EN</button><button data-lang="tr" lang="tr">TR</button></div>
+    <button class="btn pri" id="play"></button>
+    <select id="rate" data-i18n-aria="rate.aria"><option value="0.25">0.25 h/s</option><option value="0.5" selected>0.5 h/s</option><option value="1">1 h/s</option><option value="2">2 h/s</option><option value="4">4 h/s</option></select>
+    <button class="btn" id="stepB" data-i18n="step"></button>
     <span class="clock" id="clock"></span>
   </div>
 </header>
+
 <main class="app">
   <section class="mapcol">
     <div class="mapbox" id="mapbox">
-      <canvas id="map" aria-label="Storm chart"></canvas>
+      <canvas id="map" data-i18n-aria="map.aria"></canvas>
       <div class="chips" id="layers">
-        <button data-k="heat">Wind strength</button>
-        <button data-k="iso">Isobars</button>
-        <button data-k="wind">Wind: arrows</button>
-        <button data-k="zones">Zones</button>
-        <button data-k="track">Storm track</button>
-        <button data-k="danger">Danger area</button>
-        <button data-k="hidden" class="hid">Hidden mode</button>
-        <button data-k="cam">View: fit</button>
+        <button data-k="heat" data-i18n="lay.heat"></button>
+        <button data-k="iso" data-i18n="lay.iso"></button>
+        <button data-k="wind"></button>
+        <button data-k="zones" data-i18n="lay.zones"></button>
+        <button data-k="track" data-i18n="lay.track"></button>
+        <button data-k="danger" data-i18n="lay.danger"></button>
+        <button data-k="hidden" class="hid" data-i18n="lay.hidden"></button>
+        <button data-k="cam"></button>
       </div>
-      <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
-      <div class="legend">Wind (kt)<div class="bar"></div><div class="tk"><span style="left:37.8%">34</span><span style="left:53.3%">48</span><span style="left:71.1%">64</span><span style="left:100%;transform:translateX(-100%)">90+</span></div></div>
+      <div class="zoom"><button id="zin" data-i18n-aria="zoom.in">+</button><button id="zout" data-i18n-aria="zoom.out">−</button></div>
+      <div class="legend"><span data-i18n="legend"></span>
+        <div class="bands"><i style="background:#55779a"></i><i style="background:#e2a02c"></i><i style="background:#ec7028"></i><i style="background:#d6322c"></i><i style="background:#961844"></i></div>
+        <div class="tk"><span>22</span><span>34</span><span>48</span><span>64</span><span>90</span></div>
+      </div>
       <div class="toast" id="toast" role="status"></div>
     </div>
-    <div class="inst">
-      <div><div><span class="lab">Barometer</span><b id="iP">—</b><small id="iPt"></small></div></div>
-      <div><svg class="dial" viewBox="-24 -24 48 48" width="46" height="46" aria-hidden="true"><circle r="21" fill="none" stroke="#2a3a78" stroke-width="2"/><text y="-12" text-anchor="middle" font-size="8" fill="#aab5dd">N</text><g id="needle"><path d="M0-20V5" stroke="#f7e463" stroke-width="2.5"/><path d="M-5 2 0 11 5 2Z" fill="#f7e463"/></g></svg><div><span class="lab">True wind</span><b id="iW">—</b><small id="iWs"></small></div></div>
-      <div><div><span class="lab">Ship</span><b id="iS">—</b><small id="iSs"></small></div></div>
-      <button class="btn pri meas" id="measure">Take obs</button>
+
+    <div class="console">
+      <div class="inst">
+        <div class="read"><span class="lab" data-i18n="inst.baro"></span><b id="iP">—</b><small id="iPt"></small></div>
+        <div class="gfx spark"><canvas id="spark"></canvas></div>
+      </div>
+      <div class="inst">
+        <div class="gfx" id="rose" aria-hidden="true"></div>
+        <div class="read"><span class="lab" data-i18n="inst.wind"></span><b id="iW">—</b><small id="iWs"></small><small class="shift" id="iShift"></small></div>
+      </div>
+      <div class="inst">
+        <div class="gfx" id="helm" aria-hidden="true"></div>
+        <div class="read"><span class="lab" data-i18n="inst.ship"></span><b id="iS">—</b><small id="iSs"></small><small id="iRel"></small></div>
+      </div>
+      <button class="btn own meas" id="measure" data-i18n="obs.take"></button>
     </div>
   </section>
+
   <aside class="panel">
     <nav class="tabs" role="tablist">
-      <button data-p="p-ana" aria-selected="true">Analysis</button>
-      <button data-p="p-log" aria-selected="false">Observations</button>
-      <button data-p="p-ship" aria-selected="false">Ship</button>
-      <button data-p="p-storm" aria-selected="false">Storm</button>
-      <button data-p="p-scn" aria-selected="false">Scenario</button>
-      <button data-p="p-rules" aria-selected="false">Rules</button>
+      <button role="tab" data-p="p-ana" aria-selected="true" data-i18n="tab.ana"></button>
+      <button role="tab" data-p="p-log" aria-selected="false" data-i18n="tab.log"></button>
+      <button role="tab" data-p="p-ship" aria-selected="false" data-i18n="tab.ship"></button>
+      <button role="tab" data-p="p-storm" aria-selected="false" data-i18n="tab.storm"></button>
+      <button role="tab" data-p="p-drill" aria-selected="false" data-i18n="tab.drill"></button>
+      <button role="tab" data-p="p-book" aria-selected="false" data-i18n="tab.book"></button>
     </nav>
 
-    <section class="pane" id="p-ana"><div id="anaOut"></div><div id="truthOut"></div></section>
+    <section class="pane" id="p-ana" role="tabpanel">
+      <div id="drillOut"></div>
+      <ol class="steps" id="stepsOut"></ol>
+      <div id="truthOut"></div>
+    </section>
 
-    <section class="pane" id="p-log" hidden>
-      <div class="row"><button class="btn pri" id="meas2">Take obs</button><label class="chk"><input type="checkbox" id="auto"> Auto obs</label><select id="autoInt" aria-label="Observation interval"><option value="0.5">30 min</option><option value="1">1 h</option><option value="2">2 h</option><option value="3">3 h</option></select></div>
-      <h3>Barograph (hPa)</h3>
+    <section class="pane" id="p-log" role="tabpanel" hidden>
+      <div class="row">
+        <button class="btn own" id="meas2" data-i18n="obs.take"></button>
+        <label class="chk"><input type="checkbox" id="auto"> <span data-i18n="log.auto"></span></label>
+        <select id="autoInt" data-i18n-aria="log.int.aria"><option value="0.5" data-i18n="log.min30"></option><option value="1" data-i18n="log.h1"></option><option value="2" data-i18n="log.h2"></option><option value="3" data-i18n="log.h3"></option></select>
+      </div>
+      <h3 data-i18n="log.baro"></h3>
       <div class="fig"><canvas id="cP"></canvas></div>
-      <h3>Wind direction</h3>
-      <p class="note">A rising curve means the wind is veering; a falling one means it is backing. White dots are your observations.</p>
+      <h3 data-i18n="log.dir"></h3>
+      <p class="note" data-i18n="log.dirNote"></p>
       <div class="fig"><canvas id="cD"></canvas></div>
-      <h3>Met log (<span id="logN">0</span>)</h3>
-      <div class="scroll"><table><thead><tr><th>Time</th><th>Baro</th><th>Δp</th><th>Wind</th><th>kt</th><th>Bft</th><th>Shift</th><th>Swell</th></tr></thead><tbody id="logBody"></tbody></table></div>
-      <div class="row"><button class="btn" id="copyB">Copy CSV</button><button class="btn" id="clrB">Clear log</button></div>
+      <h3><span data-i18n="log.title"></span> <span class="count" id="logN">0</span></h3>
+      <div class="scroll"><table class="log"><thead><tr><th data-i18n="th.time"></th><th data-i18n="th.baro"></th><th data-i18n="th.dp"></th><th data-i18n="th.wind"></th><th data-i18n="th.kt"></th><th data-i18n="th.bft"></th><th data-i18n="th.shift"></th><th data-i18n="th.swell"></th></tr></thead><tbody id="logBody"></tbody></table></div>
+      <div class="row"><button class="btn" id="copyB" data-i18n="log.copy"></button><button class="btn" id="clrB" data-i18n="log.clear"></button></div>
     </section>
 
-    <section class="pane" id="p-ship" hidden>
-      <div class="field"><label for="crs">Course (true) <output id="crsO"></output></label><input type="range" id="crs" min="0" max="359" step="1">
+    <section class="pane" id="p-ship" role="tabpanel" hidden>
+      <div class="field"><label for="crs"><span data-i18n="ship.crs"></span> <output id="crsO"></output></label><input type="range" id="crs" min="0" max="359" step="1">
         <div class="row adj"><button class="btn" data-d="-10">−10°</button><button class="btn" data-d="-1">−1°</button><button class="btn" data-d="1">+1°</button><button class="btn" data-d="10">+10°</button></div></div>
-      <div class="field"><label for="spd">Engine speed <output id="spdO"></output></label><input type="range" id="spd" min="0" max="20" step="0.5"></div>
-      <div class="row"><button class="btn" id="hove">Stop (heave to)</button><button class="btn" id="full">Full ahead 15 kt</button></div>
-      <div class="card" id="ruleCard" hidden><p id="ruleTxt"></p><button class="btn" id="ruleOff">Stop rule</button></div>
+      <div class="field"><label for="spd"><span data-i18n="ship.spd"></span> <output id="spdO"></output></label><input type="range" id="spd" min="0" max="20" step="0.5"></div>
+      <div class="row"><button class="btn" id="hove" data-i18n="ship.hove"></button><button class="btn" id="full" data-i18n="ship.full"></button></div>
+      <h3 data-i18n="ship.put"></h3>
+      <div class="row" id="putRow"></div>
+      <div class="card" id="ruleCard" hidden><p id="ruleTxt"></p><button class="btn" id="ruleOff" data-i18n="s4.stop"></button></div>
       <dl class="kv" id="shipKv"></dl>
-      <p class="note">Drag the ship on the chart to place it anywhere. Heavy-weather speed loss is modelled: wind and sea from ahead cut effective speed the most.</p>
+      <p class="note" data-i18n="ship.note"></p>
     </section>
 
-    <section class="pane" id="p-storm" hidden>
-      <div class="field"><label for="pc">Central pressure <output id="pcO"></output></label><input type="range" id="pc" min="920" max="1000" step="1"></div>
+    <section class="pane" id="p-storm" role="tabpanel" hidden>
+      <div class="field"><label for="pc"><span data-i18n="storm.pc"></span> <output id="pcO"></output></label><input type="range" id="pc" min="920" max="1000" step="1"></div>
       <div id="stInfo" class="card"></div>
-      <div class="field"><label for="rmax">Radius of max wind (Rmax) <output id="rmaxO"></output></label><input type="range" id="rmax" min="10" max="60" step="1"></div>
-      <div class="field"><label for="hd">Track <output id="hdO"></output></label><input type="range" id="hd" min="0" max="359" step="1"></div>
-      <div class="field"><label for="sv">Speed of advance <output id="svO"></output></label><input type="range" id="sv" min="0" max="25" step="1"></div>
-      <label class="chk"><input type="checkbox" id="rec"> Recurvature</label>
-      <div class="field"><label for="recAt">Recurvature starts <output id="recAtO"></output></label><input type="range" id="recAt" min="0" max="72" step="1"></div>
-      <label class="chk"><input type="checkbox" id="diur"> Diurnal pressure variation (±1 hPa)</label>
-      <label class="chk"><input type="checkbox" id="noise"> Observation error (baro ±0.15 hPa, direction ±1.5°)</label>
-      <p class="note">Drag the storm centre on the chart to move it.</p>
-      <p class="note">Model: Holland pressure–wind profile, with maximum wind from the Atkinson–Holliday relation as a 10-min mean. It has a 5–25° inflow angle towards the centre and an asymmetry of about 60% of the speed of advance. For training only; at sea, official warnings and weather bulletins take precedence.</p>
+      <div class="field"><label for="rmax"><span data-i18n="storm.rmax"></span> <output id="rmaxO"></output></label><input type="range" id="rmax" min="10" max="60" step="1"></div>
+      <div class="field"><label for="hd"><span data-i18n="storm.hd"></span> <output id="hdO"></output></label><input type="range" id="hd" min="0" max="359" step="1"></div>
+      <div class="field"><label for="sv"><span data-i18n="storm.sv"></span> <output id="svO"></output></label><input type="range" id="sv" min="0" max="25" step="1"></div>
+      <label class="chk"><input type="checkbox" id="rec"> <span data-i18n="storm.rec"></span></label>
+      <div class="field"><label for="recAt"><span data-i18n="storm.recAt"></span> <output id="recAtO"></output></label><input type="range" id="recAt" min="0" max="72" step="1"></div>
+      <label class="chk"><input type="checkbox" id="diur"> <span data-i18n="storm.diur"></span></label>
+      <label class="chk"><input type="checkbox" id="noise"> <span data-i18n="storm.noise"></span></label>
+      <p class="note" data-i18n="storm.drag"></p>
+      <p class="note" data-i18n="storm.model"></p>
     </section>
 
-    <section class="pane" id="p-scn" hidden>
-      <p class="note">Pick a scenario. Switching hemisphere mirrors the same situation and restarts it.</p>
+    <section class="pane" id="p-drill" role="tabpanel" hidden>
+      <div class="card feature">
+        <h3 data-i18n="dr.title"></h3>
+        <p data-i18n="dr.text"></p>
+        <div class="row"><button class="btn own" id="drillB" data-i18n="dr.start"></button><span class="score"><span data-i18n="dr.score"></span> <b id="scoreO">0/0</b></span><button class="btn ghost" id="scoreReset" data-i18n="dr.reset"></button></div>
+      </div>
+      <h3 data-i18n="dr.scn"></h3>
+      <p class="note" data-i18n="dr.scnNote"></p>
       <div class="scen" id="scnList"></div>
-      <h3>Training mode</h3>
-      <label class="chk"><input type="checkbox" id="hidChk"> Hidden mode: hide the storm and decide from observations only</label>
-      <div class="row"><button class="btn" id="resetB">Restart scenario</button></div>
-      <p class="note">Drag the ship or the storm centre on the chart to place them. Pinch or scroll to zoom; drag empty water to pan.</p>
+      <label class="chk"><input type="checkbox" id="hidChk"> <span data-i18n="dr.hidden"></span></label>
+      <div class="row"><button class="btn" id="resetB" data-i18n="dr.restart"></button></div>
     </section>
 
-    <section class="pane" id="p-rules" hidden>
-      <h3>Quick reference</h3>
-      <table class="stack rules" id="rules">
-        <thead><tr><th>Situation</th><th>Northern Hemisphere</th><th>Southern Hemisphere</th></tr></thead>
-        <tbody>
-          <tr><td>Rotation</td><td>Anticlockwise</td><td>Clockwise</td></tr>
-          <tr><td>Buys Ballot</td><td>Face the wind: the centre is on your right, about 12 points (135°) as the barometer starts to fall, 10 points (112°) after a 10 hPa fall, 8 points (90°) after 20 hPa</td><td>Face the wind: the centre is on your left, by the same angles</td></tr>
-          <tr><td>Dangerous semicircle</td><td>Right of track</td><td>Left of track</td></tr>
-          <tr><td>Dangerous quadrant</td><td>Right front</td><td>Left front</td></tr>
-          <tr><td>Wind veering</td><td>Dangerous semicircle</td><td>Navigable semicircle</td></tr>
-          <tr><td>Wind backing</td><td>Navigable semicircle</td><td>Dangerous semicircle</td></tr>
-          <tr><td>Steady direction, baro falling</td><td>In path, ahead of centre</td><td>In path, ahead of centre</td></tr>
-          <tr><td>Steady direction, baro rising</td><td>In path, behind centre</td><td>In path, behind centre</td></tr>
-          <tr><td>Dangerous semicircle action</td><td>Wind on the starboard bow, about 045° relative (NP100: 10°–45°, depending on speed); best speed away. Heave to head to sea</td><td>Wind on the port bow, about 315° relative; best speed away. Heave to head to sea</td></tr>
-          <tr><td>Navigable semicircle action</td><td>Wind on the starboard quarter, about 135° relative; best speed. Heave to stern to sea</td><td>Wind on the port quarter, about 225° relative; best speed. Heave to stern to sea</td></tr>
-          <tr><td>In path, ahead</td><td>Wind 2 points on the starboard quarter, about 160° relative, into the navigable semicircle; then follow that rule</td><td>Wind 2 points on the port quarter, about 200° relative; then follow the navigable rule</td></tr>
-          <tr><td>In path, behind</td><td>Avoid the centre by the best course; allow for recurvature to the north and east</td><td>Avoid the centre by the best course; allow for recurvature to the south and east</td></tr>
-        </tbody>
-      </table>
-      <p class="note">The books differ on what to do as the wind shifts. Bowditch holds the course while the storm keeps its track; NP100 alters course to keep the wind at the same relative angle (the Keep rule button). NP100 also allows heaving to with the wind on the bow in the navigable semicircle when there is no room to run.</p>
-
-      <h3>When to act</h3>
-      <ul>
-        <li>Suspect a TRS when the barometer, corrected for diurnal variation, is 3 hPa or more below normal for the season and place. At 5 hPa below there is little doubt. In the western Pacific the centre is then probably within about 200 nm (NP100; <i>Admiralty Manual of Navigation</i>).</li>
-        <li>Take avoiding action once the barometer has fallen 5 hPa, or the wind has reached force 6 with a fall of 3 hPa or more (NP100).</li>
-        <li>Keep at least 50 nm from the centre, and preferably 200 nm or more (<i>Admiralty Manual of Navigation</i>).</li>
-        <li>In harbour, putting to sea in good time is usually better than riding the storm out alongside or at anchor (NP100; NHC).</li>
-      </ul>
-
-      <h3>Signs of an approaching storm</h3>
-      <ul>
-        <li><b>Swell.</b> A long, low swell with about twice the usual period, coming from the direction of the storm. It can run 1,000 nm or more ahead of the centre (Bowditch; NHC). Beyond about 200 nm its direction is the most reliable sign of where the centre lies (<i>Admiralty Manual of Navigation</i>).</li>
-        <li><b>Barometer.</b> At 500–1,000 nm it may be unsteady, pumping slightly (Bowditch). Then come three phases (<i>Admiralty Manual of Navigation</i>):
-          <ul>
-            <li>a slow fall, with the diurnal variation still visible: centre about 500–120 nm away</li>
-            <li>a distinct fall that masks the diurnal variation: about 120–60 nm</li>
-            <li>a rapid fall: about 60–10 nm</li>
-          </ul></li>
-        <li><b>Clouds.</b> Cirrus ("mare's tails") 300–600 nm ahead, converging towards the storm, followed by cirrostratus, altostratus and the dark "bar" of the storm (Bowditch; NHC).</li>
-        <li><b>Wind.</b> Any marked change in the direction or strength of the usual trade or monsoon wind (NP100).</li>
-      </ul>
-
-      <h3>Distance from the rate of fall</h3>
-      <p>Piddington's table (1848), repeated in the US Navy <i>Quartermaster</i> manual, assumes a ship hove to in the storm's track:</p>
-      <table class="pid"><thead><tr><th>Fall per hour</th><th>Centre</th></tr></thead><tbody>
-        <tr><td>0.7–2.0 hPa (0.02–0.06 in)</td><td>250–150 nm</td></tr>
-        <tr><td>2.0–2.7 hPa (0.06–0.08 in)</td><td>150–100 nm</td></tr>
-        <tr><td>2.7–4.1 hPa (0.08–0.12 in)</td><td>100–80 nm</td></tr>
-        <tr><td>4.1–5.1 hPa (0.12–0.15 in)</td><td>80–50 nm</td></tr>
-      </tbody></table>
-      <p class="note">Piddington called it an empirical rule, not a law, and modern editions of Bowditch give no such table. Storms differ. In this simulator the barometer falls more slowly than the table suggests, so the table puts the centre further away than it is. Don't rely on any single rule.</p>
-
-      <h3>Forecast danger area</h3>
-      <p>The mariner's 1-2-3 rule adds 100, 200 and 300 nm to the forecast 34-kt wind radius at 24, 48 and 72 h. Keep the ship outside the area this encloses. Turn on <b>Danger area</b> on the chart to draw it.</p>
-      <p class="note">NHC replaced the rule in 2016 with a danger graphic based on 34-kt wind-speed probabilities, because forecast track errors are now much smaller (the 72 h average is well under 100 nm). The aim is the same: stay out of the area of possible 34-kt winds. In the western North Pacific, use the danger area on the JTWC warning graphic.</p>
-
-      <h3>Why the dangerous side is dangerous</h3>
-      <ul>
-        <li>The rotating wind and the storm's forward motion add up on this side, so the strongest winds and highest seas are here. Mariners' guides add the full speed of advance (NHC: an 80 kt storm moving at 20 kt gives 100 kt on the right and 60 kt on the left). Measurements suggest roughly half of it.</li>
-        <li>Wind and sea push the ship ahead of the storm, towards its path.</li>
-        <li>Storms usually recurve poleward and eastward, towards this side, so the centre may close on the ship. They slow while turning, then often speed up to 20–25 kt.</li>
-      </ul>
-
-      <h3>Observation tips</h3>
-      <ul>
-        <li>Veering: the wind shifts clockwise (S → SW → W). Backing: it shifts anticlockwise (S → SE → E). The definition is the same in both hemispheres.</li>
-        <li>Judge the wind shift with the ship stopped (hove to). Underway, the shift you see includes the ship's own movement.</li>
-        <li>The yellow dashed line on the chart is the centre bearing from your last observation by Buys Ballot, using the angle for the barometer's fall so far. The faint wedge is ±1 point.</li>
-      </ul>
-
-      <h3>Sources</h3>
-      <ul class="refs">
-        <li>Bowditch, <i>The American Practical Navigator</i> (NGA Pub. 9), 2019, vol. I, ch. 39 "Tropical Cyclones". <a href="https://msi.nga.mil/Publications/APN">msi.nga.mil</a></li>
-        <li>UKHO, <i>The Mariner's Handbook</i> (NP100), chapter on tropical storms.</li>
-        <li>Met Office, <i>Meteorology for Mariners</i>.</li>
-        <li>Cornish and Ives, <i>Reeds Maritime Meteorology</i>, 3rd ed., 2006, ch. 16–17.</li>
-        <li><i>Admiralty Manual of Navigation</i>, vol. 2, 1973, ch. 19.</li>
-        <li>Flynn, <i>Mariner's Tropical Cyclone Guide</i>, NHC Tropical Analysis and Forecast Branch, 2023. <a href="https://www.nhc.noaa.gov/marinersguide.pdf">nhc.noaa.gov</a></li>
-        <li>NWS Service Change Notice 16-23: tropical cyclone danger graphic, 2016. <a href="https://www.weather.gov/media/notification/pdfs/scn16-23tafb_tc_danger_graphic.pdf">weather.gov</a></li>
-        <li>Piddington, <i>The Sailor's Horn-Book for the Law of Storms</i>, 1848. <a href="https://archive.org/details/sailorshornbook01piddgoog">archive.org</a></li>
-        <li>Holland (1980), wind and pressure profile. <a href="https://doi.org/10.1175/1520-0493(1980)108%3C1212:AAMOTW%3E2.0.CO;2"><i>Monthly Weather Review</i> 108</a></li>
-        <li>Atkinson and Holliday (1977), western North Pacific pressure–wind relation. <a href="https://doi.org/10.1175/1520-0493(1977)105%3C0421:TCMSLP%3E2.0.CO;2"><i>Monthly Weather Review</i> 105</a></li>
-        <li>Zhang and Uhlhorn (2012), surface inflow angle. <a href="https://doi.org/10.1175/MWR-D-11-00339.1"><i>Monthly Weather Review</i> 140</a></li>
-        <li>Harper, Kepert and Ginger, WMO/TD-1555, converting wind-averaging periods, 2010. <a href="https://library.wmo.int/records/item/48652">library.wmo.int</a></li>
-        <li>Classifications: <a href="https://www.hko.gov.hk/en/informtc/class.htm">Hong Kong Observatory</a>, <a href="https://www.bom.gov.au/resources/learn-and-explore/tropical-cyclone-knowledge-centre/tropical-cyclone-categories">Australian BoM</a>.</li>
-      </ul>
-    </section>
+    <section class="pane book" id="p-book" role="tabpanel" hidden></section>
   </aside>
 </main>
 
-<script>
-{
-const DEG=Math.PI/180,KT=1.943844,PN=1010,RHO=1.15;
-const $=id=>document.getElementById(id);
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const n360=a=>((a%360)+360)%360;
-const dA=(a,b)=>((a-b+540)%360)-180;
-const fx=(v,d=1)=>{const s=Math.abs(v).toFixed(d);return (v<0&&+s!==0?'−':'')+s;};
-const sg=(v,d=1)=>(v>0&&+Math.abs(v).toFixed(d)!==0?'+':'')+fx(v,d);
-const f3=a=>String(Math.round(n360(a))%360).padStart(3,'0')+'°';
-const P16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
-const pt=a=>P16[Math.round(n360(a)/22.5)%16];
-const BF=[1,4,7,11,17,22,28,34,41,48,56,64];
-const bft=k=>BF.filter(x=>k>=x).length;
-const pad=n=>String(n).padStart(2,'0');
-const gauss=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random());};
-const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const BASE={N:{lat:15,lon:132},S:{lat:-15,lon:116}};
-/* Relative wind for avoiding action (Bowditch 2019 §3915; NHC Mariner's Guide 2023, Table 10) */
-const REL={N:{danger:45,nav:135,ahead:160},S:{danger:315,nav:225,ahead:200}};
-const DA_RULE=[100,200,300],SWELL_MAX=1000;
-const ZN={danger:'Dangerous semicircle',nav:'Navigable semicircle',ahead:'In path, ahead of centre',behind:'In path, behind centre',unknown:'Not yet clear'};
-const ZC={danger:'tag-danger',nav:'tag-nav',ahead:'tag-path',behind:'tag-path',unknown:''};
-const SCN=[
- {id:'danger',name:'Dangerous quadrant',d:'Ship is in the dangerous quadrant (NH right front, SH left front). Hove to, hourly observations.',st:{hd:290,base:12,pc:960,rmax:25},sh:{a:100,c:55,crs:20,v:0}},
- {id:'nav',name:'Navigable semicircle',d:'Ship is ahead of the storm on the navigable side. Watch which way the wind shifts.',st:{hd:290,base:12,pc:960,rmax:25},sh:{a:95,c:-65,crs:200,v:0}},
- {id:'path',name:'In the storm\'s path',d:'The centre is heading straight for the ship: steady direction, falling barometer.',st:{hd:290,base:12,pc:955,rmax:25},sh:{a:170,c:0,crs:110,v:0}},
- {id:'recurve',name:'Recurvature',d:'After 8 hours the storm turns poleward and east; a ship that looked clear of the track ends up in danger.',st:{hd:305,base:10,pc:950,rmax:22,recurve:true,recAt:8},sh:{a:230,c:90,crs:0,v:0}},
- {id:'voyage',name:'Ship under way',d:'Ship is steaming towards the storm at 14 kt. Stop, observe, decide. Turn on Danger area to see the 1-2-3 rule.',st:{hd:290,base:14,pc:945,rmax:22},sh:{a:330,c:35,crs:110,v:14}}
-];
-
-let S=null,PR=null,running=false,rate=0.5,camSnap=true,quiet=false,chartsDirty=true,drag=null,pinch=null;
-const cam={x:0,y:0,s:1,mode:'fit'};
-
-function fresh(){return {v:1,hemi:'N',t:0,startH:6,q:-1,
- st:{x:0,y:0,hd:290,base:12,spd:12,pc:960,rmax:25,recurve:false,recAt:12,trail:[]},
- sh:{x:0,y:0,c:20,v:0,eff:0,trail:[]},
- log:[],baro:[],diurnal:true,noise:true,auto:true,autoInt:1,lastAuto:-99,
- hidden:false,lay:{heat:true,iso:true,wind:1,zones:true,track:true,danger:false},
- rule:null,minR:1e9,maxW:0,lvl:0,eye:false,score:{ok:0,n:0},quiz:null,scen:'danger'};}
-
-/* ---------- physics ---------- */
-/* Max wind from Atkinson & Holliday (1977), the western North Pacific pressure–wind relation: 1-min Vmax = 6.7(1010 − Pc)^0.644 kt.
-   Converted to a 10-min mean at sea with the WMO factor 0.93, the averaging period mariners' warnings use. Holland's B is then chosen to give that Vmax. */
-function prm(){const dp=Math.max(2,PN-S.st.pc),vt=0.93*6.7*Math.pow(dp,0.644)/KT,B=clamp((vt/0.85)**2*RHO*Math.E/(dp*100),1,2.5);return {dp,B,vmax:0.85*Math.sqrt(B*dp*100/(RHO*Math.E))*KT};}
-function xr(r){return Math.pow(S.st.rmax/Math.max(r,0.3),PR.B);}
-function vsym(r){const x=xr(r);return PR.vmax*Math.sqrt(x*Math.exp(1-x));}
-/* Holland profile plus a broad outer envelope (up to 4 hPa, e-folding ~350 nm) that a single-exponent profile misses,
-   so the barometer is about 5 hPa below normal some 200 nm out, as the Admiralty rules of thumb describe. */
-function pres(r){const D=Math.min(4,0.06*PR.dp);return S.st.pc+(PR.dp-D*Math.exp(-((r/350)**2)))*Math.exp(-xr(r));}
-function rOfP(p){let lo=0.3,hi=3000;if(pres(hi)<=p)return hi;if(pres(lo)>=p)return 0;for(let i=0;i<36;i++){const m=(lo+hi)/2;if(pres(m)<p)lo=m;else hi=m;}return lo;}
-/* inflow (cross-isobar) angle: ~10° at the eyewall, 25° from 2.5 Rmax outward (Zhang & Uhlhorn 2012 measured a mean of about 23°).
-   Constant beyond 2.5 Rmax, so a ship in the path sees a steady wind direction, as the books describe. */
-function inflow(r){const R=S.st.rmax;return r<=R?5+5*r/R:10+15*Math.min(1,(r-R)/(1.5*R));}
-function diur(t){return S.diurnal?Math.cos(2*Math.PI*((S.startH+t)%24-10)/12):0;}
-function wind(x,y){
- const st=S.st,dx=x-st.x,dy=y-st.y,r=Math.hypot(dx,dy)||1e-3,v=vsym(r),g1=S.hemi==='N'?1:-1;
- const tx=-g1*dy/r,ty=g1*dx/r,nx=-dx/r,ny=-dy/r,a=inflow(r)*DEG,ca=Math.cos(a),sa=Math.sin(a),k=0.6*v/PR.vmax*st.spd,h=st.hd*DEG;
- const u=v*(ca*tx+sa*nx)+k*Math.sin(h),w=v*(ca*ty+sa*ny)+k*Math.cos(h);
- return {spd:Math.hypot(u,w),from:n360(Math.atan2(u,w)/DEG+180),r};
-}
-function rAt(k){if(PR.vmax<=k)return 0;let lo=S.st.rmax,hi=3000;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(vsym(m)>k)lo=m;else hi=m;}return lo;}
-/* outermost radius of k-kt wind along a bearing, including the forward-motion asymmetry */
-function rKt(k,b){const st=S.st,f=r=>wind(st.x+r*Math.sin(b*DEG),st.y+r*Math.cos(b*DEG)).spd;let lo=st.rmax,hi=1500;if(f(lo)<k)return 0;if(f(hi)>=k)return hi;for(let i=0;i<28;i++){const m=(lo+hi)/2;if(f(m)>=k)lo=m;else hi=m;}return lo;}
-/* advisory-style radii: max extent in the NE, SE, SW and NW quadrants */
-function radii(k){return [0,90,180,270].map(q=>{let m=0;for(let b=q+5;b<q+90;b+=10)m=Math.max(m,rKt(k,b));return m;});}
-/* forecast danger area: 34-kt radius plus the track-error allowance of the mariner's rule */
-const daBuf=h=>{const a=[0,...DA_RULE],i=Math.min(2,Math.floor(h/24));return a[i]+(a[i+1]-a[i])*(h-24*i)/24;};
-function dangerPts(fc){const r0=Math.max(...radii(34));if(!r0)return null;const P=[{h:0,x:S.st.x,y:S.st.y,r:r0}];for(let h=1;h<=72;h++)P.push({h,x:fc[h-1].x,y:fc[h-1].y,r:r0+daBuf(h)});return P;}
-function dangerEntry(){const P=dangerPts(forecast());if(!P)return null;const sh=S.sh,vx=sh.eff*Math.sin(sh.c*DEG),vy=sh.eff*Math.cos(sh.c*DEG);
- for(const p of P){if(Math.hypot(sh.x+vx*p.h-p.x,sh.y+vy*p.h-p.y)<p.r)return {h:p.h,r0:P[0].r};}return {h:null,r0:P[0].r};}
-function advance(st,t,dt){
- const N=S.hemi==='N';
- /* recurvature: storms slow while turning, then accelerate (often 20–25 kt) once heading poleward and east (Admiralty Manual of Navigation; Reed's) */
- if(st.recurve&&t>=st.recAt){const tg=N?45:135,rem=N?n360(tg-st.hd):n360(st.hd-tg),turn=rem>0.5&&rem<200;if(turn){const k=Math.min(rem,3*dt);st.hd=n360(st.hd+(N?k:-k));}st.spd+=((turn?0.8*st.base:Math.min(28,2*st.base))-st.spd)*Math.min(1,0.1*dt);}
- else st.spd=st.base;
- st.x+=st.spd*Math.sin(st.hd*DEG)*dt;st.y+=st.spd*Math.cos(st.hd*DEG)*dt;
-}
-function forecast(){const s=S.st,c={x:s.x,y:s.y,hd:s.hd,spd:s.spd,base:s.base,recurve:s.recurve,recAt:s.recAt},out=[];let t=S.t;for(let i=1;i<=72;i++){for(let j=0;j<4;j++){advance(c,t,0.25);t+=0.25;}out.push({x:c.x,y:c.y});}return out;}
-function shipStep(dt){const sh=S.sh,w=wind(sh.x,sh.y),head=(1+Math.cos(dA(w.from,sh.c)*DEG))/2,loss=clamp((w.spd-25)/70,0,0.7)*(0.4+0.6*head);sh.eff=sh.v*(1-loss);sh.x+=sh.eff*Math.sin(sh.c*DEG)*dt;sh.y+=sh.eff*Math.cos(sh.c*DEG)*dt;}
-function sample(force){
- const q=Math.floor(S.t*4+1e-6);if(!force&&q===S.q)return;S.q=q;
- const w=wind(S.sh.x,S.sh.y);S.baro.push({t:S.t,p:pres(w.r)+diur(S.t),d:w.from});if(S.baro.length>900)S.baro.shift();
- S.sh.trail.push([S.sh.x,S.sh.y]);if(S.sh.trail.length>900)S.sh.trail.shift();
- if(force||q%4===0){S.st.trail.push([S.st.x,S.st.y]);if(S.st.trail.length>300)S.st.trail.shift();}
- chartsDirty=true;
-}
-function simulate(h){
- let left=h;
- while(left>1e-9){
-  const dt=Math.min(0.05,left);left-=dt;const sh=S.sh;
-  if(S.rule){const w=wind(sh.x,sh.y);sh.c=n360(w.from-REL[S.hemi][S.rule]);}
-  advance(S.st,S.t,dt);shipStep(dt);S.t+=dt;sample(false);
-  const w=wind(sh.x,sh.y);S.minR=Math.min(S.minR,w.r);S.maxW=Math.max(S.maxW,w.spd);
-  const lv=w.spd>=64?3:w.spd>=48?2:w.spd>=34?1:0;
-  if(lv>S.lvl)toast(['','34 kt: you are in gale-force winds','48 kt: storm-force winds','64 kt: typhoon / hurricane force!'][lv],lv>=2);S.lvl=lv;
-  if(w.r<1.3*S.st.rmax&&!S.eye){S.eye=true;toast('You are in the eyewall: the strongest winds are here',true);}else if(w.r>2*S.st.rmax)S.eye=false;
-  if(S.auto&&S.t-S.lastAuto>=S.autoInt-1e-6)measure(true);
- }
-}
-function swellNow(){const sh=S.sh,dx=S.st.x-sh.x,dy=S.st.y-sh.y,d=Math.hypot(dx,dy);return d<2*S.st.rmax||d>SWELL_MAX?null:n360(Math.atan2(dx,dy)/DEG);}
-function measure(auto){
- const sh=S.sh,w=wind(sh.x,sh.y),z=S.noise,sw=swellNow();
- const m={t:S.t,x:sh.x,y:sh.y,p:pres(w.r)+diur(S.t)+(z?gauss()*0.15:0),from:n360(w.from+(z?gauss()*1.5:0)),kt:Math.max(0,w.spd*(1+(z?gauss()*0.04:0))),sw:sw==null?null:n360(sw+(z?gauss()*8:0))};
- S.log.push(m);if(S.log.length>500)S.log.shift();
- if(auto)S.lastAuto=S.t;else toast('Obs: '+fx(m.p,1)+' hPa, wind '+f3(m.from)+' '+Math.round(m.kt)+' kt');
- chartsDirty=true;if(!quiet){renderLog();renderAna();}
-}
-function truth(){
- const st=S.st,sh=S.sh,dx=sh.x-st.x,dy=sh.y-st.y,h=st.hd*DEG;
- const along=dx*Math.sin(h)+dy*Math.cos(h),cross=dx*Math.cos(h)-dy*Math.sin(h);
- const dist=Math.hypot(dx,dy),brg=n360(Math.atan2(-dx,-dy)/DEG),right=cross>0,danger=S.hemi==='N'?right:!right,front=along>0;
- const onPath=Math.abs(cross)<Math.max(15,0.12*Math.abs(along));
- const vr={x:sh.eff*Math.sin(sh.c*DEG)-st.spd*Math.sin(h),y:sh.eff*Math.cos(sh.c*DEG)-st.spd*Math.cos(h)},v2=vr.x**2+vr.y**2;
- const tc=v2>1e-6?Math.max(0,-(dx*vr.x+dy*vr.y)/v2):0,cpa=Math.hypot(dx+vr.x*tc,dy+vr.y*tc);
- return {along,cross,dist,brg,right,danger,front,onPath,cpa,tc,zone:onPath?(front?'ahead':'behind'):(danger?'danger':'nav')};
-}
-const quadName=t=>`${t.right?'Right':'Left'} ${t.front?'front':'rear'} quadrant${t.front&&t.danger?' (dangerous)':''}`;
-function analyze(){
- const L=S.log;if(!L.length)return null;const last=L[L.length-1];
- const win=L.filter(m=>last.t-m.t<=3.001),span=last.t-win[0].t;
- if(win.length<2||span<0.9)return {short:true,last};
- const u=[win[0].from];for(let i=1;i<win.length;i++)u.push(u[i-1]+dA(win[i].from,win[i-1].from));
- const pc=win.map(m=>m.p-diur(m.t)),n=win.length,mt=win.reduce((s,m)=>s+m.t,0)/n;
- const slope=ys=>{const my=ys.reduce((s,y)=>s+y,0)/n;let a=0,b=0;win.forEach((m,i)=>{a+=(m.t-mt)*(ys[i]-my);b+=(m.t-mt)**2;});return b?a/b:0;};
- const dCh=slope(u)*span,pCh=slope(pc)*span,moved=Math.hypot(last.x-win[0].x,last.y-win[0].y),N=S.hemi==='N';
- const shift=dCh>=5?'veer':dCh<=-5?'back':'steady',ptr=pCh<=-0.6?'fall':pCh>=0.6?'rise':'flat';
- const zone=shift==='veer'?(N?'danger':'nav'):shift==='back'?(N?'nav':'danger'):ptr==='fall'?'ahead':ptr==='rise'?'behind':'unknown';
- return {last,span,dCh,pCh,rate:pCh/span,shift,ptr,zone,moved,n};
-}
-
-/* ---------- formatting ---------- */
-function tparts(t){const tm=Math.round((S.startH+t)*60);return {d:Math.floor(tm/1440)+1,hh:Math.floor(tm/60)%24,mm:tm%60};}
-const clk=t=>{const p=tparts(t);return (p.d>1?'D'+p.d+' ':'')+pad(p.hh)+':'+pad(p.mm);};
-function ll(x,y){const b=BASE[S.hemi],cl=Math.cos(b.lat*DEG),la=b.lat+y/60,lo=b.lon+x/(60*cl);const f=(v,p,n,w)=>{const a=Math.abs(v),d=Math.floor(a);return String(d).padStart(w,'0')+'°'+((a-d)*60).toFixed(1).padStart(4,'0')+"'"+(v>=0?p:n);};return f(la,'N','S',2)+' '+f(lo,'E','W',3);}
-const dms=(v,p,n)=>{const a=Math.abs(v),d=Math.floor(a+1e-9),m=Math.round((a-d)*60);return d+'°'+(m?pad(m)+"'":'')+(v>=0?p:n);};
-const vmx=()=>PR.vmax+0.6*S.st.spd;
-function cls(){const v=vmx();
- if(S.hemi==='N')return v<34?'Tropical depression':v<48?'Tropical storm':v<64?'Severe tropical storm':v<81?'Typhoon':v<100?'Severe typhoon':'Super typhoon';
- return v<34?'Tropical low':v<48?'Tropical cyclone, cat. 1':v<64?'Tropical cyclone, cat. 2':v<86?'Severe tropical cyclone, cat. 3':v<108?'Severe tropical cyclone, cat. 4':'Severe tropical cyclone, cat. 5';}
-
-/* ---------- map drawing ---------- */
-const cv=$('map'),g=cv.getContext('2d');let W=0,H=0,DPR=1;
-const sx=x=>(x-cam.x)*cam.s+W/2,sy=y=>H/2-(y-cam.y)*cam.s,wx=px=>(px-W/2)/cam.s+cam.x,wy=py=>(H/2-py)/cam.s+cam.y;
-const pol=(X,Y,b,r)=>[X+r*Math.sin(b*DEG),Y-r*Math.cos(b*DEG)];
-const STOPS=[[0,59,79,216,0],[14,59,79,216,0],[22,59,79,216,.32],[30,79,193,198,.42],[34,247,228,99,.48],[48,243,154,43,.52],[64,232,69,44,.58],[90,176,24,106,.62],[140,110,10,80,.66]];
-const LUT=[];for(let k=0;k<=140;k++){let i=0;while(i<STOPS.length-2&&k>STOPS[i+1][0])i++;const a=STOPS[i],b=STOPS[i+1],f=clamp((k-a[0])/(b[0]-a[0]),0,1);LUT.push([1,2,3,4].map(j=>j<4?Math.round(a[j]+(b[j]-a[j])*f):Math.round(255*(a[4]+(b[4]-a[4])*f))));}
-const col=k=>LUT[clamp(Math.round(k),0,140)];
-const css=k=>{if(k<16)return 'rgba(170,181,221,.55)';const c=col(k);return `rgb(${c[0]},${c[1]},${c[2]})`;};
-const hm=document.createElement('canvas'),hx=hm.getContext('2d');
-function resize(){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);DPR=d;W=r.width;H=r.height;cv.width=Math.round(W*d);cv.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);camSnap=true;}
-function label(t,x,y,al,c){if(al==='center'){const hw=g.measureText(t).width/2+4;x=clamp(x,hw,W-hw);y=clamp(y,56,H-50);}g.save();g.setLineDash([]);g.textAlign=al||'left';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=4;g.strokeStyle='rgba(11,20,51,.92)';g.strokeText(t,x,y);g.fillStyle=c||'#eef2ff';g.fillText(t,x,y);g.restore();}
-function camUpdate(){
- const sh=S.sh,st=S.st;let tx,ty,ts=cam.s;
- if(cam.mode==='fit'&&!S.hidden){const m=110,ax=Math.abs(sh.x-st.x)+2*m,ay=Math.abs(sh.y-st.y)+2*m;ts=clamp(Math.min(W/ax,H/ay),W/1800,W/260);tx=(sh.x+st.x)/2;ty=(sh.y+st.y)/2;}
- else if(cam.mode==='ship'||cam.mode==='fit'){tx=sh.x;ty=sh.y;}
- else return;
- const k=camSnap||RM?1:0.12;cam.x+=(tx-cam.x)*k;cam.y+=(ty-cam.y)*k;cam.s+=(ts-cam.s)*k;camSnap=false;
-}
-function drawHeat(){
- const c=6,gw=Math.ceil(W/c)+1,gh=Math.ceil(H/c)+1;if(hm.width!==gw||hm.height!==gh){hm.width=gw;hm.height=gh;}
- const img=hx.createImageData(gw,gh),d=img.data;
- for(let j=0;j<gh;j++){const y=wy(j*c);for(let i=0;i<gw;i++){const q=col(wind(wx(i*c),y).spd),o=(j*gw+i)*4;d[o]=q[0];d[o+1]=q[1];d[o+2]=q[2];d[o+3]=q[3];}}
- hx.putImageData(img,0,0);g.imageSmoothingEnabled=true;g.drawImage(hm,0,0,gw*c,gh*c);
-}
-function drawGrid(){
- const b=BASE[S.hemi],cl=Math.cos(b.lat*DEG),span=W/cam.s/60,step=[0.5,1,2,5,10].find(s=>span/s<=7)||10;
- g.lineWidth=1;g.strokeStyle='rgba(170,181,221,.13)';g.font='12px "Red Hat Text",sans-serif';
- const la0=b.lat+wy(H)/60,la1=b.lat+wy(0)/60;
- for(let la=Math.ceil(la0/step)*step;la<=la1;la+=step){const y=Math.round(sy((la-b.lat)*60))+.5;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();if(y>115&&y<H-44)label(dms(la,'N','S'),W-6,y-8,'right','#aab5dd');}
- const lo0=b.lon+wx(0)/(60*cl),lo1=b.lon+wx(W)/(60*cl);
- for(let lo=Math.ceil(lo0/step)*step;lo<=lo1;lo+=step){const x=Math.round(sx((lo-b.lon)*60*cl))+.5;g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke();if(x>220&&x<W-160)label(dms(lo,'E','W'),x+4,H-12,'left','#aab5dd');}
-}
-function drawZones(){
- const st=S.st,X=sx(st.x),Y=sy(st.y),N=S.hemi==='N',h=st.hd,r34=rAt(34),R=clamp(r34?r34*1.3:st.rmax*5,120,700)*cam.s;
- const sec=(b1,b2)=>{g.beginPath();g.moveTo(X,Y);g.arc(X,Y,R,(b1-90)*DEG,(b2-90)*DEG,false);g.closePath();};
- const d1=N?h:h+180,q1=N?h:h-90;
- sec(d1,d1+180);g.fillStyle='rgba(232,69,44,.13)';g.fill();
- sec(d1+180,d1+360);g.fillStyle='rgba(79,193,198,.08)';g.fill();
- g.save();sec(q1,q1+90);g.clip();g.strokeStyle='rgba(255,122,102,.35)';g.lineWidth=1.2;const Rh=Math.min(R,2*Math.max(W,H));
- for(let k=-2*Rh;k<2*Rh;k+=9){g.beginPath();g.moveTo(X+k-Rh,Y-Rh);g.lineTo(X+k+Rh,Y+Rh);g.stroke();}g.restore();
- sec(q1,q1+90);g.strokeStyle='rgba(255,122,102,.75)';g.lineWidth=1.5;g.stroke();
- g.beginPath();g.arc(X,Y,R,0,7);g.strokeStyle='rgba(238,242,255,.2)';g.lineWidth=1;g.stroke();
- g.setLineDash([6,6]);
- [[h,h+180,'.5'],[h+90,h+270,'.22']].forEach(([a,b,al])=>{const p=pol(X,Y,a,R),q=pol(X,Y,b,R);g.strokeStyle=`rgba(238,242,255,${al})`;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();});
- g.setLineDash([]);
- const lab=(t,b,f,c,sz)=>{const p=pol(X,Y,b,R*f);g.font=`700 ${sz}px "Red Hat Display",sans-serif`;label(t,p[0],p[1],'center',c);};
- if(R>70)lab('Dangerous quadrant',q1+45,.8,'#ffb4a6',14);
- if(R>130){lab('Dangerous semicircle',N?h+132:h-132,.72,'#ff8a76',13);lab('Navigable semicircle',N?h-118:h+118,.7,'#8fe3e6',13);}
-}
-function drawIso(){
- const st=S.st,X=sx(st.x),Y=sy(st.y);let lastR=1e9;g.font='600 12px "Red Hat Text",sans-serif';
- for(let p=1008;p>st.pc+0.5;p-=4){const R=rOfP(p)*cam.s;if(R<5)continue;
-  g.beginPath();g.arc(X,Y,R,0,7);g.strokeStyle=p%20===0?'rgba(238,242,255,.55)':'rgba(238,242,255,.32)';g.lineWidth=p%20===0?1.6:1;g.stroke();
-  if(lastR-R>18){const lp=pol(X,Y,st.hd+(S.hemi==='N'?200:160),R);label(String(p),lp[0],lp[1],'center','#dfe5fb');lastR=R;}}
-}
-function arrow(px,py,w){
- const k=w.spd,L=8+Math.min(k,80)/80*20,b=(w.from+180)*DEG,dx=Math.sin(b),dy=-Math.cos(b),x2=px+dx*L/2,y2=py+dy*L/2,ah=5;
- g.strokeStyle=css(k);g.lineWidth=k>=48?2.2:1.6;g.beginPath();g.moveTo(px-dx*L/2,py-dy*L/2);g.lineTo(x2,y2);
- g.moveTo(x2-dx*ah-dy*ah*.6,y2-dy*ah+dx*ah*.6);g.lineTo(x2,y2);g.lineTo(x2-dx*ah+dy*ah*.6,y2-dy*ah-dx*ah*.6);g.stroke();
-}
-function barb(px,py,w){
- const k=Math.round(w.spd/5)*5;g.strokeStyle=g.fillStyle=css(w.spd);g.lineWidth=1.4;
- if(k<5){g.beginPath();g.arc(px,py,3,0,7);g.stroke();return;}
- const b=w.from*DEG,dx=Math.sin(b),dy=-Math.cos(b),s=S.hemi==='N'?1:-1,qx=-dy*s,qy=dx*s,ex=px+dx*24,ey=py+dy*24,at=d=>[ex-dx*d,ey-dy*d];
- g.beginPath();g.moveTo(px,py);g.lineTo(ex,ey);g.stroke();let n=k,pos=0;
- while(n>=50){const a=at(pos),c=at(pos+6);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(a[0]+qx*10,a[1]+qy*10);g.lineTo(c[0],c[1]);g.closePath();g.fill();pos+=8;n-=50;}
- while(n>=10){const a=at(pos);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(a[0]+qx*10+dx*3,a[1]+qy*10+dy*3);g.stroke();pos+=4;n-=10;}
- if(n>=5){if(!pos)pos=4;const a=at(pos);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(a[0]+qx*5+dx*1.5,a[1]+qy*5+dy*1.5);g.stroke();}
-}
-function drawWind(){const sp=clamp(Math.min(W,H)/9,40,64);g.lineCap='round';for(let py=sp*.7;py<H;py+=sp)for(let px=sp*.6;px<W;px+=sp){const w=wind(wx(px),wy(py));S.lay.wind===2?barb(px,py,w):arrow(px,py,w);}g.lineCap='butt';}
-function drawTrack(fc){
- const st=S.st;g.lineWidth=2;g.strokeStyle='rgba(238,242,255,.75)';g.beginPath();
- st.trail.forEach((p,i)=>{const x=sx(p[0]),y=sy(p[1]);i?g.lineTo(x,y):g.moveTo(x,y);});g.lineTo(sx(st.x),sy(st.y));g.stroke();
- g.setLineDash([7,6]);g.beginPath();g.moveTo(sx(st.x),sy(st.y));fc.forEach(p=>g.lineTo(sx(p.x),sy(p.y)));g.stroke();g.setLineDash([]);
- g.font='600 12px "Red Hat Text",sans-serif';
- [12,24,48,72].forEach(hh=>{const p=fc[hh-1],x=sx(p.x),y=sy(p.y);g.beginPath();g.arc(x,y,4,0,7);g.fillStyle='#eef2ff';g.fill();label('+'+hh+' h',x+8,y);});
-}
-const da=document.createElement('canvas'),dg=da.getContext('2d');
-function drawDanger(fc){
- const P=dangerPts(fc);if(!P)return;const path=(c,sh)=>{c.beginPath();for(let i=0;i<P.length;i+=(i<24?2:3)){const p=P[i],X=sx(p.x),Y=sy(p.y),r=Math.max(0,p.r*cam.s-sh);c.moveTo(X+r,Y);c.arc(X,Y,r,0,2*Math.PI);}const p=P[P.length-1],X=sx(p.x),Y=sy(p.y),r=Math.max(0,p.r*cam.s-sh);c.moveTo(X+r,Y);c.arc(X,Y,r,0,2*Math.PI);};
- path(g,0);g.fillStyle='rgba(243,154,43,.10)';g.fill();
- const w=Math.round(W*DPR),h=Math.round(H*DPR);if(da.width!==w||da.height!==h){da.width=w;da.height=h;}
- dg.setTransform(DPR,0,0,DPR,0,0);dg.clearRect(0,0,W,H);dg.fillStyle='#0b1433';path(dg,0);dg.fill();dg.globalCompositeOperation='destination-out';path(dg,5.5);dg.fill();
- dg.globalCompositeOperation='source-atop';dg.fillStyle='#ffb347';path(dg,1.5);dg.fill();dg.fillStyle='#0b1433';path(dg,4);dg.fill();dg.globalCompositeOperation='source-over';
- g.drawImage(da,0,0,W,H);
- g.font='700 13px "Red Hat Display",sans-serif';const q=P[48],e=pol(sx(q.x),sy(q.y),S.st.hd+(S.hemi==='N'?-90:90),q.r*cam.s*.62);label('Danger area (1-2-3 rule)',e[0],e[1],'center','#ffc27a');
-}
-function drawStorm(){
- const st=S.st,X=sx(st.x),Y=sy(st.y),s=S.hemi==='N'?1:-1,R=st.rmax*cam.s;
- if(R>6){g.setLineDash([3,4]);g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=1;g.beginPath();g.arc(X,Y,R,0,7);g.stroke();g.setLineDash([]);}
- g.lineWidth=3;g.strokeStyle='#fff';g.beginPath();g.arc(X,Y,6,0,7);g.stroke();
- for(let k=0;k<2;k++){g.beginPath();for(let i=0;i<=12;i++){const t=i/12,a=k*Math.PI+s*t*1.9,r=6+t*12,x=X+r*Math.cos(a),y=Y+r*Math.sin(a);i?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();}
-}
-function drawObs(){
- const L=S.log,n=L.length,g1=S.hemi==='N'?1:-1,Rr=Math.max(W,H)*1.6;
- for(let i=Math.max(0,n-3);i<n;i++){const m=L[i],b=centreEst(m).c,x=sx(m.x),y=sy(m.y),last=i===n-1;
-  if(last){g.beginPath();g.moveTo(x,y);g.arc(x,y,Rr,(b-11.25-90)*DEG,(b+11.25-90)*DEG);g.closePath();g.fillStyle='rgba(247,228,99,.08)';g.fill();}
-  const e=pol(x,y,b,Rr);g.setLineDash([3,5]);g.strokeStyle=`rgba(247,228,99,${last?.85:.3})`;g.lineWidth=last?1.6:1;g.beginPath();g.moveTo(x,y);g.lineTo(e[0],e[1]);g.stroke();g.setLineDash([]);}
- L.forEach(m=>{g.beginPath();g.arc(sx(m.x),sy(m.y),3,0,7);g.fillStyle='#f7e463';g.fill();});
-}
-function drawShip(){
- const sh=S.sh;let pen=false;g.strokeStyle='rgba(238,242,255,.55)';g.lineWidth=1.5;g.setLineDash([1,4]);g.beginPath();
- sh.trail.forEach(p=>{if(!p){pen=false;return;}const x=sx(p[0]),y=sy(p[1]);pen?g.lineTo(x,y):g.moveTo(x,y);pen=true;});if(pen)g.lineTo(sx(sh.x),sy(sh.y));g.stroke();g.setLineDash([]);
- const X=sx(sh.x),Y=sy(sh.y);
- if(sh.eff>0.1){const e=pol(X,Y,sh.c,Math.max(18,sh.eff*3*cam.s));g.strokeStyle='#f7e463';g.lineWidth=1.5;g.beginPath();g.moveTo(X,Y);g.lineTo(e[0],e[1]);g.stroke();}
- g.save();g.translate(X,Y);g.rotate(sh.c*DEG);g.beginPath();g.moveTo(0,-13);g.quadraticCurveTo(6,-6,6,2);g.lineTo(5,10);g.lineTo(-5,10);g.lineTo(-6,2);g.quadraticCurveTo(-6,-6,0,-13);g.closePath();
- g.fillStyle='#f7e463';g.fill();g.lineWidth=2;g.strokeStyle='#0b1433';g.stroke();g.restore();
-}
-function drawScale(){const v=[10,20,50,100,200,500,1000].find(n=>n*cam.s>=60)||1000,x2=W-14,x1=x2-v*cam.s,y=H-14;g.strokeStyle='#eef2ff';g.lineWidth=2;g.beginPath();g.moveTo(x1,y-5);g.lineTo(x1,y);g.lineTo(x2,y);g.lineTo(x2,y-5);g.stroke();g.font='600 12px "Red Hat Text",sans-serif';label(v+' nm',(x1+x2)/2,y-12,'center');}
-function draw(){
- if(!W)return;if(!drag||drag.k==='pan')camUpdate();
- g.fillStyle='#0b1433';g.fillRect(0,0,W,H);const show=!S.hidden;
- if(show&&S.lay.heat)drawHeat();drawGrid();
- const fc=show&&(S.lay.track||S.lay.danger)?forecast():null;
- if(show&&S.lay.danger)drawDanger(fc);if(show&&S.lay.zones)drawZones();if(show&&S.lay.iso)drawIso();if(show&&S.lay.wind)drawWind();if(show&&S.lay.track)drawTrack(fc);if(show)drawStorm();
- drawObs();drawShip();drawScale();
-}
-
-/* ---------- charts ---------- */
-function chart(c,k){
- const r=c.getBoundingClientRect();if(!r.width)return;const d=Math.min(2,devicePixelRatio||1),x=c.getContext('2d'),w=r.width,h=r.height;
- c.width=Math.round(w*d);c.height=Math.round(h*d);x.setTransform(d,0,0,d,0,0);x.font='12px "Red Hat Text",sans-serif';x.fillStyle='#aab5dd';
- const t1=S.t,t0=Math.max(S.baro.length?S.baro[0].t:0,t1-36),pts=S.baro.filter(s=>s.t>=t0-1e-6);
- if(pts.length<2||t1-t0<0.2){x.textAlign='center';x.fillText('Drawn as time runs (press Play)',w/2,h/2);return;}
- let ys;if(k==='p')ys=pts.map(s=>s.p);else{ys=[pts[0].d];for(let i=1;i<pts.length;i++)ys.push(ys[i-1]+dA(pts[i].d,pts[i-1].d));}
- let lo=Math.min(...ys),hi=Math.max(...ys);const pd=k==='p'?Math.max(1,(hi-lo)*.15):Math.max(10,(hi-lo)*.15);lo-=pd;hi+=pd;
- const ml=48,mr=10,mt=10,mb=22,X=t=>ml+(t-t0)/(t1-t0)*(w-ml-mr),Y=v=>mt+(hi-v)/(hi-lo)*(h-mt-mb);
- x.strokeStyle='rgba(170,181,221,.15)';x.lineWidth=1;x.textAlign='right';x.textBaseline='middle';
- for(let i=0;i<=3;i++){const v=lo+(hi-lo)*i/3,yy=Y(v);x.beginPath();x.moveTo(ml,yy);x.lineTo(w-mr,yy);x.stroke();x.fillText(k==='p'?fx(v,0):f3(v),ml-6,yy);}
- x.textAlign='center';x.textBaseline='top';const sp=t1-t0,stp=sp>24?6:sp>8?2:1;
- for(let tt=Math.ceil(t0/stp)*stp;tt<=t1+1e-6;tt+=stp){const xx=X(tt);if(xx>ml+12&&xx<w-mr-12)x.fillText(clk(tt).slice(-5),xx,h-mb+5);}
- x.strokeStyle=k==='p'?'#f7e463':'#4fc1c6';x.lineWidth=2;x.beginPath();pts.forEach((s,i)=>{const xx=X(s.t),yy=Y(ys[i]);i?x.lineTo(xx,yy):x.moveTo(xx,yy);});x.stroke();
- x.fillStyle='#fff';S.log.filter(m=>m.t>=t0).forEach(m=>{let j=0;while(j<pts.length-1&&pts[j].t<m.t-1e-6)j++;const v=k==='p'?m.p:ys[j]+dA(m.from,pts[j].d);x.beginPath();x.arc(X(m.t),Y(v),3,0,7);x.fill();});
-}
-function drawCharts(){if($('p-log').hidden)return;chart($('cP'),'p');chart($('cD'),'d');chartsDirty=false;}
-
-/* ---------- panels ---------- */
-function renderLog(){
- const L=S.log,s0=Math.max(0,L.length-80),N=S.hemi==='N';let h='';
- for(let i=L.length-1;i>=s0;i--){const m=L[i],pv=L[i-1],dd=pv?dA(m.from,pv.from):null,dp=pv?m.p-pv.p:null;
-  const sh=dd==null?'—':Math.abs(dd)<3?'steady':(dd>0?'veer ':'back ')+sg(dd,0)+'°',cl=dd==null||Math.abs(dd)<3?'':((dd>0)===N?'dz':'nz');
-  h+=`<tr><td>${clk(m.t)}</td><td>${fx(m.p,1)}</td><td>${dp==null?'—':sg(dp,1)}</td><td>${f3(m.from)} ${pt(m.from)}</td><td>${Math.round(m.kt)}</td><td>${bft(m.kt)}</td><td class="${cl}">${sh}</td><td>${m.sw==null?'—':f3(m.sw)}</td></tr>`;}
- $('logBody').innerHTML=h||'<tr><td colspan="8">No observations yet.</td></tr>';$('logN').textContent=L.length;
-}
-/* Buys Ballot: facing the wind, the centre is about 12 points to the right (NH) when the barometer starts to fall,
-   10 points after a 10 hPa fall and 8 points after 20 hPa (Meteorology for Mariners; Reeds Maritime Meteorology, ch. 17) */
-const bbAng=fall=>135-22.5*clamp(fall,0,20)/10;
-const fallOf=m=>Math.max(0,PN-(m.p-diur(m.t)));
-function centreEst(m){const a=bbAng(fallOf(m));return {a,c:n360(m.from+(S.hemi==='N'?1:-1)*a)};}
-function bbRows(m){const e=centreEst(m);return `<dt>Centre bearing (Buys Ballot)</dt><dd>≈ ${f3(e.c)}</dd><dt>Angle from the wind</dt><dd>${fx(e.a/11.25,1)} points ${S.hemi==='N'?'right':'left'}</dd>${m.sw!=null?`<dt>Swell from</dt><dd>${f3(m.sw)} ${pt(m.sw)}</dd>`:''}`;}
-/* barometer phases (Admiralty Manual of Navigation, vol. 2, 1973): slow fall 500–120 nm, distinct fall 120–60 nm, rapid fall 60–10 nm */
-const PHASE=[[-3,'Rapid fall','60–10 nm'],[-0.8,'Distinct fall','120–60 nm'],[-0.15,'Slow fall','500–120 nm']];
-function renderAna(){
- const a=analyze(),N=S.hemi==='N',side=N?'starboard':'port';let h='';
- if(!a)h='<div class="card"><p class="verdict">Waiting for observations</p><p class="note">Stop the ship (heave to) and take hourly observations for 2–3 hours. With auto obs on, just press Play.</p></div>';
- else if(a.short)h=`<div class="card"><p class="verdict">Keep observing</p><p class="note">You need observations spanning at least 1 hour to decide; 2–3 hours is more reliable.</p><dl class="kv">${bbRows(a.last)}</dl></div>`;
- else{
-  const why={veer:'The wind is veering (shifting clockwise)',back:'The wind is backing (shifting anticlockwise)',steady:'The wind direction is steady'}[a.shift]+', '+{fall:'pressure is falling',rise:'pressure is rising',flat:'pressure is steady'}[a.ptr]+'.';
-  const extra=a.zone==='ahead'?' A distant centre also gives little shift, so keep observing.':a.zone==='unknown'?' The centre may be far away; keep observing.':'';
-  h+=`<div class="card"><p class="note">${N?'Northern':'Southern'} Hemisphere · last ${fx(a.span,1)} h, ${a.n} observations</p><p class="verdict ${ZC[a.zone]}">${ZN[a.zone]}</p><p>${why}${extra}</p>
-  <dl class="kv"><dt>Wind shift</dt><dd>${sg(a.dCh,0)}° (${pt(a.last.from-a.dCh)} → ${pt(a.last.from)})</dd><dt>Pressure change*</dt><dd>${sg(a.pCh,1)} hPa</dd></dl><p class="note">* Corrected for diurnal variation.</p></div>`;
-  if(a.moved>6)h+=`<div class="card warn"><p>The ship moved ${fx(a.moved,0)} nm during the observation window. The shift you saw includes the ship's own movement; heave to and observe again for a reliable result.</p></div>`;
-  const dev=a.last.p-diur(a.last.t)-PN,fall=-dev,ph=PHASE.find(q=>a.rate<=q[0]);
-  const devTxt=dev<=-5?'5 hPa or more below normal: there is little doubt a TRS is near; its centre is probably within about 200 nm (from western Pacific observations).':dev<=-3?'3 hPa or more below normal: suspect a TRS.':'Less than 3 hPa below normal.';
-  h+=`<div class="card"><h3>Where is the centre?</h3><dl class="kv">${bbRows(a.last)}<dt>Below normal*</dt><dd>${sg(dev,1)} hPa</dd><dt>Rate of change*</dt><dd>${sg(a.rate,1)} hPa/h</dd>${ph?`<dt>${ph[1]}: centre</dt><dd>≈ ${ph[2]}</dd>`:''}</dl>
-  <p class="note">${devTxt} Swell direction is the best guide to the centre's bearing while it is more than about 200 nm away.</p></div>`;
-  const z=a.zone;
-  if(z!=='unknown'){
-   const rel=REL[S.hemi][z],crs=rel!=null?n360(a.last.from-rel):n360(centreEst(a.last).c+180);
-   const act=fall>=5||(bft(a.last.kt)>=6&&fall>=3);
-   const txt={danger:`Put the wind on the ${side} bow, about ${N?'045':'315'}° relative, and make best speed away from the centre. NP100 gives 10°–45° on the bow, depending on speed. Bowditch holds this course while the storm keeps its track; NP100 alters to ${side} as the wind ${N?'veers':'backs'}, keeping the same relative wind (Keep rule). If you must heave to, do so head to sea, never stern or quarter to it.`,
-    nav:`Put the wind on the ${side} quarter, about ${N?'135':'225'}° relative, and make best speed. Bowditch holds this course; NP100 turns to ${N?'port':'starboard'} as the wind ${N?'backs':'veers'}, keeping the wind on the quarter (Keep rule). If you must heave to, Bowditch says stern to sea; NP100 says wind on the ${side} bow when there is no room to run.`,
-    ahead:`Put the wind 2 points on the ${side} quarter, about ${N?'160':'200'}° relative, and make best speed into the navigable semicircle. Once well inside it, bring the wind to about ${N?'135':'225'}° and follow that rule. With too little sea room, moving into the dangerous semicircle is better than staying in the path (Reed's).`,
-    behind:`Avoid the centre by the best practicable course, allowing for the storm to recurve to the ${N?'north and east':'south and east'}. If you are overtaking it, slow down and let it pull ahead (Bowditch).`}[z];
-   const keep=z==='danger'||z==='nav';
-   h+=`<div class="card"><h3>Avoiding action</h3><p class="${act?'bad':'note'}">${act?'Time to act: the barometer is 5 hPa down, or force 6 with a 3 hPa fall (NP100).':'Not yet at the NP100 trigger (5 hPa fall, or force 6 with a 3 hPa fall). Keep observing and plan your action.'}</p><p>${txt}</p><p class="big">Recommended course<b class="num">${f3(crs)}</b></p><div class="row"><button class="btn pri" data-act="apply" data-c="${Math.round(crs)%360}">Apply course</button>${keep?`<button class="btn" data-act="rule" data-z="${z}">${S.rule?'Stop rule':'Keep rule'}</button>`:''}</div><p class="note">Based on the wind at your last observation${keep?'. Keep rule turns the ship with the wind as it shifts.':'.'} Keep at least 50 nm from the centre, preferably 200 nm (Admiralty Manual of Navigation).</p></div>`;
-  }
- }
- if(S.hidden){const q=S.quiz;h+=`<div class="card"><h3>Where are you?</h3><p class="note">The storm is hidden. From your observations, where is the ship?</p><div class="qz">${['danger','nav','ahead','behind'].map(k=>`<button class="btn" data-q="${k}">${ZN[k]}</button>`).join('')}</div>${q?`<p class="${q.ok?'ok':'bad'}">${q.msg}</p>`:''}<div class="row"><span class="note">Score ${S.score.ok}/${S.score.n}</span><button class="btn" data-act="reveal">Reveal storm</button></div></div>`;}
- $('anaOut').innerHTML=h;
-}
-function daRow(){const d=dangerEntry();if(!d)return '';return `<dt>1-2-3 danger area</dt><dd>${d.h===0?'<span class="bad">ship is inside it</span>':d.h?`<span class="bad">ship enters it in ≈${d.h} h</span>`:'<span class="ok">clear for 72 h</span>'}</dd>`;}
-function renderTruth(){
- const e=$('truthOut');if(S.hidden){e.innerHTML='<p class="note">The actual position is hidden in hidden mode.</p>';return;}
- const t=truth();e.innerHTML=`<div class="card"><h3>Check: actual situation</h3><dl class="kv"><dt>Zone</dt><dd class="${ZC[t.zone]}">${ZN[t.zone]}</dd><dt>Quadrant</dt><dd>${quadName(t)}</dd><dt>Centre</dt><dd>${f3(t.brg)} · ${fx(t.dist,0)} nm</dd><dt>CPA (straight line)</dt><dd>${fx(t.cpa,0)} nm in ${fx(t.tc,1)} h</dd><dt>Closest approach so far</dt><dd>${fx(S.minR,0)} nm</dd><dt>Strongest wind</dt><dd>${Math.round(S.maxW)} kt</dd>${daRow()}</dl></div>`;
-}
-function outs(){
- $('crsO').textContent=f3(S.sh.c);$('spdO').textContent=fx(S.sh.v,1)+' kt';$('pcO').textContent=S.st.pc+' hPa';$('rmaxO').textContent=S.st.rmax+' nm';
- $('hdO').textContent=f3(S.st.hd);$('svO').textContent=S.st.base+' kt';$('recAtO').textContent='T+'+S.st.recAt+' h';
- renderStorm();
- $('ruleCard').hidden=!S.rule;$('ruleTxt').textContent=S.rule?`Rule on: the wind is held ${f3(REL[S.hemi][S.rule])} relative, on the ${S.hemi==='N'?'starboard':'port'} ${S.rule==='nav'?'quarter':'bow'}; the course turns as the wind shifts.`:'';
-}
-function renderStorm(){
- const rows=[34,50,64].map(k=>`<tr><td>${k} kt</td>${radii(k).map(v=>`<td>${v?Math.round(v/5)*5:'—'}</td>`).join('')}</tr>`).join('');
- $('stInfo').innerHTML=`<dl class="kv"><dt>Max sustained wind</dt><dd>≈ ${Math.round(vmx())} kt · Bft ${bft(vmx())}</dd><dt>Class (${S.hemi==='N'?'Hong Kong Observatory':'Australian BoM'})</dt><dd>${cls()}</dd><dt>1-min wind (US warnings)</dt><dd>≈ ${Math.round(vmx()/0.93)} kt${vmx()/0.93>=64?' · Saffir–Simpson '+([83,96,113,137,1e9].findIndex(x=>vmx()/0.93<x)+1):''}</dd></dl>
- <div class="scroll"><table class="rad"><thead><tr><th>Wind radii (nm)</th><th>NE</th><th>SE</th><th>SW</th><th>NW</th></tr></thead><tbody>${rows}</tbody></table></div>
- <p class="note">Largest extent in each quadrant, as JTWC and NHC warnings report it. Forward motion makes the radii larger on the dangerous side. Winds are 10-min means; US warnings use 1-min winds, about 1/0.93 of the 10-min value at sea (WMO).</p>`;
-}
-function syncChips(){
- document.querySelectorAll('#layers button').forEach(b=>{const k=b.dataset.k;
-  if(k==='wind'){b.textContent='Wind: '+['off','arrows','barbs'][S.lay.wind];b.setAttribute('aria-pressed',S.lay.wind>0);}
-  else if(k==='hidden')b.setAttribute('aria-pressed',S.hidden);
-  else if(k==='cam'){b.textContent='View: '+{fit:'fit',ship:'ship',free:'free'}[cam.mode];b.setAttribute('aria-pressed','false');}
-  else b.setAttribute('aria-pressed',!!S.lay[k]);});
-}
-function syncUI(){
- $('hN').setAttribute('aria-pressed',S.hemi==='N');$('hS').setAttribute('aria-pressed',S.hemi==='S');$('play').textContent=running?'Pause':'Play';
- $('crs').value=Math.round(S.sh.c);$('spd').value=S.sh.v;$('pc').value=S.st.pc;$('rmax').value=S.st.rmax;$('hd').value=Math.round(S.st.hd);$('sv').value=S.st.base;
- $('rec').checked=S.st.recurve;$('recAt').value=S.st.recAt;$('diur').checked=S.diurnal;$('noise').checked=S.noise;$('auto').checked=S.auto;$('autoInt').value=String(S.autoInt);$('hidChk').checked=S.hidden;
- document.querySelectorAll('#scnList button').forEach(b=>b.setAttribute('aria-current',b.dataset.id===S.scen));$('rules').dataset.h=S.hemi;outs();syncChips();
-}
-function renderLive(){
- const sh=S.sh,w=wind(sh.x,sh.y),p=pres(w.r)+diur(S.t),old=S.baro.find(b=>b.t>=S.t-3-1e-6),tp=tparts(S.t);
- $('iP').textContent=fx(p,1)+' hPa';$('iPt').textContent=old&&S.t-old.t>0.5?`${Math.round(S.t-old.t)} h: ${sg(p-old.p,1)} hPa`:'Tendency: —';
- $('iW').textContent=f3(w.from)+' '+pt(w.from);$('iWs').textContent=Math.round(w.spd)+' kt · Bft '+bft(w.spd);$('iWs').style.color=w.spd>=64?'#ff7a66':w.spd>=48?'#f39a2b':w.spd>=34?'#f7e463':'';
- $('needle').setAttribute('transform',`rotate(${w.from.toFixed(1)})`);
- $('iS').textContent=f3(sh.c)+' · '+fx(sh.v,1)+' kt';$('iSs').textContent='Effective '+fx(sh.eff,1)+' kt'+(S.rule?' · rule':'');
- $('clock').textContent=`Day ${tp.d} · ${pad(tp.hh)}:${pad(tp.mm)} · T+${fx(S.t,1)} h`;
- const rl=dA(w.from,sh.c);$('shipKv').innerHTML=`<dt>Position</dt><dd>${ll(sh.x,sh.y)}</dd><dt>Effective speed</dt><dd>${fx(sh.eff,1)} kt</dd><dt>Relative wind</dt><dd>${Math.abs(Math.round(rl))}° ${rl>=0?'starboard':'port'}</dd>`;
- if(document.activeElement!==$('hd')){$('hd').value=Math.round(S.st.hd);$('hdO').textContent=f3(S.st.hd);}
- if(S.rule&&document.activeElement!==$('crs')){$('crs').value=Math.round(sh.c);$('crsO').textContent=f3(sh.c);}
- if(!$('p-ana').hidden)renderTruth();
- if(!$('p-storm').hidden&&S.t!==renderLive.st){renderLive.st=S.t;renderStorm();}
-}
-let tT=0;function toast(m,warn){if(quiet)return;const e=$('toast');e.textContent=m;e.className='toast on'+(warn?' warn':'');clearTimeout(tT);tT=setTimeout(()=>{e.className='toast';},2800);}
-function setHidden(v){S.hidden=v;S.quiz=null;syncChips();$('hidChk').checked=v;renderAna();renderTruth();toast(v?'Hidden mode: decide from your observations only':'Storm revealed');}
-function setPlay(v){running=v;$('play').textContent=v?'Pause':'Play';}
-
-function loadScn(id,pre){
- const sc=SCN.find(s=>s.id===id)||SCN[0],o=S;S=fresh();
- if(o){S.hemi=o.hemi;S.hidden=o.hidden;S.lay=o.lay;S.diurnal=o.diurnal;S.noise=o.noise;S.auto=o.auto;S.autoInt=o.autoInt;S.score=o.score;}
- S.scen=sc.id;const N=S.hemi==='N',h=sc.st.hd*DEG,a=sc.sh.a,c=sc.sh.c,x=a*Math.sin(h)+c*Math.cos(h),y=a*Math.cos(h)-c*Math.sin(h);
- Object.assign(S.st,{hd:N?sc.st.hd:n360(180-sc.st.hd),base:sc.st.base,spd:sc.st.base,pc:sc.st.pc,rmax:sc.st.rmax,recurve:!!sc.st.recurve,recAt:sc.st.recAt||12});
- Object.assign(S.sh,{x,y:N?y:-y,c:N?sc.sh.crs:n360(180-sc.sh.crs),v:sc.sh.v,eff:sc.sh.v});
- PR=prm();quiet=true;sample(true);const w=wind(S.sh.x,S.sh.y);S.lvl=w.spd>=64?3:w.spd>=48?2:w.spd>=34?1:0;S.minR=w.r;S.maxW=w.spd;
- measure(S.auto);if(pre)simulate(pre);quiet=false;
- cam.mode='fit';camSnap=true;setPlay(false);syncUI();renderLog();renderAna();renderTruth();chartsDirty=true;drawCharts();
-}
-
-/* ---------- events ---------- */
-$('scnList').innerHTML=SCN.map(s=>`<button data-id="${s.id}"><b>${s.name}</b><span>${s.d}</span></button>`).join('');
-$('scnList').addEventListener('click',e=>{const b=e.target.closest('button');if(b){loadScn(b.dataset.id,0);toast(b.querySelector('b').textContent+' loaded');}});
-['N','S'].forEach(k=>$('h'+k).addEventListener('click',()=>{if(S.hemi===k)return;S.hemi=k;loadScn(S.scen,0);toast(k==='N'?'Northern Hemisphere: anticlockwise rotation, dangerous side on the right':'Southern Hemisphere: clockwise rotation, dangerous side on the left');}));
-$('play').addEventListener('click',()=>setPlay(!running));
-$('rate').addEventListener('change',e=>{rate=+e.target.value;});
-$('stepB').addEventListener('click',()=>{simulate(1);renderLive();});
-$('measure').addEventListener('click',()=>measure(false));
-$('meas2').addEventListener('click',()=>measure(false));
-$('auto').addEventListener('change',e=>{S.auto=e.target.checked;S.lastAuto=S.t;});
-$('autoInt').addEventListener('change',e=>{S.autoInt=+e.target.value;});
-$('clrB').addEventListener('click',()=>{S.log=[];renderLog();renderAna();chartsDirty=true;drawCharts();});
-$('copyB').addEventListener('click',async()=>{const rows=['time,T_h,baro_hPa,wind_dir,wind_kt,bft,swell_dir,position'].concat(S.log.map(m=>[clk(m.t),m.t.toFixed(2),m.p.toFixed(1),Math.round(m.from),Math.round(m.kt),bft(m.kt),m.sw==null?'':Math.round(m.sw),'"'+ll(m.x,m.y)+'"'].join(',')));try{await navigator.clipboard.writeText(rows.join('\n'));toast('Log copied to clipboard');}catch(err){toast('Could not copy',true);}});
-const bind=(id,fn)=>$(id).addEventListener('input',e=>{fn(+e.target.value);outs();});
-bind('crs',v=>{S.sh.c=v;S.rule=null;});bind('spd',v=>{S.sh.v=v;});bind('pc',v=>{S.st.pc=v;PR=prm();});bind('rmax',v=>{S.st.rmax=v;});bind('hd',v=>{S.st.hd=v;});bind('sv',v=>{S.st.base=v;});bind('recAt',v=>{S.st.recAt=v;});
-$('rec').addEventListener('change',e=>{S.st.recurve=e.target.checked;});
-$('diur').addEventListener('change',e=>{S.diurnal=e.target.checked;renderAna();});
-$('noise').addEventListener('change',e=>{S.noise=e.target.checked;});
-$('hidChk').addEventListener('change',e=>setHidden(e.target.checked));
-$('resetB').addEventListener('click',()=>{loadScn(S.scen,0);toast('Scenario restarted');});
-$('hove').addEventListener('click',()=>{S.sh.v=0;S.rule=null;syncUI();});
-$('full').addEventListener('click',()=>{S.sh.v=15;syncUI();});
-$('ruleOff').addEventListener('click',()=>{S.rule=null;syncUI();renderAna();});
-document.querySelectorAll('.adj button').forEach(b=>b.addEventListener('click',()=>{S.sh.c=n360(S.sh.c+ +b.dataset.d);S.rule=null;syncUI();}));
-$('layers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;
- if(k==='wind')S.lay.wind=(S.lay.wind+1)%3;else if(k==='hidden'){setHidden(!S.hidden);return;}else if(k==='cam'){cam.mode={fit:'ship',ship:'free',free:'fit'}[cam.mode];}else S.lay[k]=!S.lay[k];syncChips();});
-$('anaOut').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.act==='apply'){S.rule=null;S.sh.c=+b.dataset.c;if(S.sh.v<1)S.sh.v=14;syncUI();renderAna();toast('Course '+f3(S.sh.c)+' applied');}
- else if(b.dataset.act==='rule'){S.rule=S.rule?null:b.dataset.z;if(S.rule&&S.sh.v<1)S.sh.v=14;syncUI();renderAna();toast(S.rule?'Rule kept: wind held on the '+(S.rule==='nav'?'quarter':'bow')+' as it shifts':'Rule stopped');}
- else if(b.dataset.act==='reveal')setHidden(false);
- else if(b.dataset.q){const k=b.dataset.q,t=truth(),ok=k===t.zone||(t.onPath&&k===(t.danger?'danger':'nav'))||(Math.abs(t.cross)<40&&k===(t.front?'ahead':'behind'));
-  S.score.n++;if(ok)S.score.ok++;S.quiz={ok,msg:(ok?'Correct. ':'Not quite. ')+`Actually: ${ZN[t.zone].toLowerCase()}, ${quadName(t).toLowerCase()}; centre bears ${f3(t.brg)}, ${fx(t.dist,0)} nm.`};renderAna();}});
-document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{
- document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('.pane').forEach(p=>{p.hidden=p.id!==b.dataset.p;});
- if(b.dataset.p==='p-log'){chartsDirty=true;drawCharts();}if(b.dataset.p==='p-ana')renderTruth();}));
-function zoomAt(px,py,f){if(cam.mode==='fit'){cam.mode='free';syncChips();}const x=wx(px),y=wy(py);cam.s=clamp(cam.s*f,W/3000,W/30);if(cam.mode==='free'){cam.x=x-(px-W/2)/cam.s;cam.y=y+(py-H/2)/cam.s;}}
-$('zin').addEventListener('click',()=>zoomAt(W/2,H/2,1.35));
-$('zout').addEventListener('click',()=>zoomAt(W/2,H/2,1/1.35));
-cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.offsetX,e.offsetY,Math.exp(-e.deltaY*0.0015));},{passive:false});
-const ptrs=new Map();
-cv.addEventListener('pointerdown',e=>{
- cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
- if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,s:cam.s,mx:(a.x+b.x)/2,my:(a.y+b.y)/2};drag=null;if(cam.mode==='fit'){cam.mode='free';syncChips();}return;}
- const px=e.offsetX,py=e.offsetY;
- if(Math.hypot(px-sx(S.sh.x),py-sy(S.sh.y))<26)drag={k:'ship'};
- else if(!S.hidden&&Math.hypot(px-sx(S.st.x),py-sy(S.st.y))<28)drag={k:'storm'};
- else drag={k:'pan',px,py,cx:cam.x,cy:cam.y,moved:false};
-});
-cv.addEventListener('pointermove',e=>{
- if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
- if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,wxm=wx(pinch.mx),wym=wy(pinch.my);cam.s=clamp(pinch.s*d/pinch.d,W/3000,W/30);cam.x=wxm-(pinch.mx-W/2)/cam.s;cam.y=wym+(pinch.my-H/2)/cam.s;return;}
- if(!drag)return;const px=e.offsetX,py=e.offsetY;
- if(drag.k==='ship'){S.sh.x=wx(px);S.sh.y=wy(py);drag.moved=true;}
- else if(drag.k==='storm'){S.st.x=wx(px);S.st.y=wy(py);S.st.trail=[];drag.moved=true;}
- else{if(Math.hypot(px-drag.px,py-drag.py)>4&&cam.mode!=='free'){cam.mode='free';syncChips();}if(cam.mode==='free'){cam.x=drag.cx-(px-drag.px)/cam.s;cam.y=drag.cy+(py-drag.py)/cam.s;}}
-});
-function endPtr(e){ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(drag&&drag.moved){if(drag.k==='ship'){S.sh.trail.push(null);toast('Ship moved: start a new observation series');}if(drag.k==='storm')toast('Storm centre moved');}if(!ptrs.size)drag=null;}
-cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
-const roMap=new ResizeObserver(()=>resize());roMap.observe($('mapbox'));
-const roCh=new ResizeObserver(()=>{chartsDirty=true;drawCharts();});roCh.observe($('cP'));
-
-let lastT=performance.now(),acc=0;
-function frame(now){
- const dt=Math.min(0.1,(now-lastT)/1000);lastT=now;
- if(running)simulate(dt*rate);
- draw();acc+=dt;if(acc>0.2){acc=0;renderLive();if(chartsDirty)drawCharts();}
- requestAnimationFrame(frame);
-}
-function start(data){
- if(data&&data.v===1&&data.st){S=data;PR=prm();syncUI();renderLog();renderAna();renderTruth();}
- else{S=null;loadScn('danger',3);}
- resize();renderLive();requestAnimationFrame(frame);
-}
-try{window.claude?.hot?.snapshot?.(()=>S);}catch(err){}
-window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
-}
-</script>
+<script src="js/engine.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

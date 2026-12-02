@@ -1,0 +1,11 @@
+{
+  "name": "TRS Simulator",
+  "short_name": "TRS Sim",
+  "description": "Tropical revolving storm trainer for deck officers and cadets.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1a2b",
+  "theme_color": "#0b1a2b",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
