@@ -1,28 +1,39 @@
-# TRS Simulator
+# Storm Card
 
-An interactive tropical revolving storm (TRS) trainer for deck officers and cadets, in English and Turkish. You take barometer, wind and swell observations from a ship near a storm. From whether the wind veers or backs you work out which part of the storm you are in, find the centre, and choose the avoiding action. It covers both hemispheres. The rules it teaches come from the standard maritime texts listed under [Sources](#sources).
+A trainer in tropical revolving storms (TRS) for deck officers and cadets, in English and Turkish. The storm is hidden. You have a barometer, the true wind, the swell and a storm card, and you have to work out where the centre is, which side of its track you are on, and how to get clear.
 
 **Live:** https://mrhakan.github.io/tropical-storm-simulation/
 
-## What it does
+![A watch in progress: the storm card laid on the plotting sheet so that its arrow lies along the ship's wind](docs/watch.png)
 
-- **Assess in four steps.** The Assess tab follows the order you would work in on the bridge:
-  1. Observe: heave to and log the wind and barometer for 2–3 hours.
-  2. Read the wind shift: veering or backing gives the semicircle; a steady wind with a falling barometer puts you in the path.
-  3. Locate the centre: Buys Ballot's law, swell direction, and how far and how fast the barometer has fallen.
-  4. Take avoiding action: the relative wind to hold, the course that gives it, and whether the NP100 trigger to act has been reached.
-- **Instrument console.** Three instruments sit under the chart:
-  - a barometer with a barograph strip
-  - a wind-shift rose that plots your logged wind directions and draws the sweep between them, clockwise for veering and anticlockwise for backing
-  - a view of the ship from above with the relative wind and the sector the rule wants it in
-- **Storm chart.** It shows wind strength, isobars, wind arrows or barbs, the dangerous and navigable semicircles, the dangerous quadrant, the 72 h forecast track and an optional 1-2-3 rule danger area. Your own observations and the Buys Ballot bearing line are drawn in cyan.
-- **Drills.** A storm is placed at random and hidden. You say where the ship is and pick the avoiding action from your own observations, and your answers are scored. Five fixed scenarios are also included.
-- **Both hemispheres.** Switching hemisphere mirrors the rotation, the dangerous side and every rule.
-- **English and Turkish.** The language switch is in the header. Your choice, the hemisphere and the drill score are kept in the browser.
-- **Handbook.** Veering and backing explained with a diagram, a quick-reference table, when to act, signs of an approaching storm, Piddington's rate-of-fall table, the forecast danger area, and the sources.
-- **Works offline.** After the first visit the simulator keeps working without a connection, and it can be installed as an app.
+## The idea
 
-Keys: `Space` plays or pauses, `O` takes an observation, `→` advances one hour. You can drag the ship and the storm centre on the chart.
+In 1848 Henry Piddington published *The Sailor's Horn-Book for the Law of Storms* with two transparent horn cards in its pockets, one for each hemisphere. You laid the card on the chart "so, that the wind's place be over the ship's place", and its middle showed where the centre bore. "With them," he wrote, "you have the hurricane in your hand."
+
+That is the main control here. You drag the card until its arrow lies along your wind, which gives the bearing of the centre, and until the ship is on the ring for your barometer, which gives the range. The card uses the 12, 10 and 8 points of the modern manuals instead of Piddington's circular winds.
+
+## Three ways to use it
+
+- **Stand a watch.** Log an observation each hour, mark the centre with the card, say how the wind is shifting and which side you are on, and give the order. Waiting makes the shift clearer and brings the storm nearer. At the end the storm appears, the watch replays, and your track is set beside the one the books would have you steer and a ship that stayed hove to.
+- **Open chart.** The storm in plain sight, with everything adjustable: pressure, size, track, recurvature, course and speed. The textbook working runs beside it. The chart can show wind strength, isobars, semicircles, the forecast track and the 1-2-3 rule danger area, with the wind as moving streaks, arrows or barbs.
+- **Handbook.** The rules, when to act, the signs of an approaching storm and the sources, with figures drawn from the same model.
+
+![The debrief: the storm revealed, with the ship's track, the track by the book, and the plotted centres joined to the true ones](docs/debrief.png)
+
+There are five fixed watches and 9,999 numbered ones. A number always gives the same storm and the same readings, so an instructor can give one number to a whole class, or send it as a link such as `#watch-4812S`.
+
+It works in both hemispheres, by day and by night, and on a phone. After one visit it works offline. The handbook also offers the whole thing as **one HTML file**, for a computer that is never online.
+
+### Keys
+
+| Where | Key | What it does |
+|---|---|---|
+| Watch | `Space` | stand on 1 hour |
+| Watch | `←` `→` | swing the card round the ship |
+| Watch | `↑` `↓` | move the card farther or nearer |
+| Watch | `M` | mark the centre |
+| Debrief | `←` `→` | replay the watch |
+| Open chart | `Space`, `→`, `O` | play or pause, run 1 hour, take an observation |
 
 ## Avoiding action
 
@@ -35,45 +46,52 @@ Northern Hemisphere; the Southern Hemisphere is the mirror image.
 | In the path, ahead of the centre | Wind 2 points on the starboard quarter, about 160° relative, into the navigable semicircle; then follow that rule. | Bowditch 2019; NHC 2023; Kotsch |
 | In the path, behind the centre | Avoid the centre by the best course, allowing for recurvature to the north and east. | Bowditch 2019 |
 
-The books differ on what to do as the wind shifts. Bowditch holds the course; NP100 alters course to keep the same relative wind. The *Keep rule* button does the NP100 version.
+The books differ on what to do as the wind shifts. Bowditch holds the course; NP100 alters course to keep the same relative wind. Ships here do what NP100 says.
 
 ## Model
 
-- **Pressure and wind.** These follow the Holland (1980) profile. Holland's B is chosen so the maximum wind matches the Atkinson & Holliday (1977) western North Pacific pressure–wind relation. That relation gives 1-min winds; the simulator converts them to the 10-min mean that mariners' warnings use, with the WMO at-sea factor of 0.93. Surface wind is 85% of the gradient wind.
-- **Outer pressure field.** A broad outer envelope of up to 4 hPa is added to the pressure. With it, the barometer is about 3 hPa below normal some 300 nm from the centre and 5 hPa below at 200 nm, as NP100 and the *Admiralty Manual of Navigation* describe.
-- **Inflow.** Surface winds spiral in towards the centre at 5–25°, depending on distance. The angle is constant beyond 2.5 × Rmax, so a ship in the path sees a steady wind.
-- **Asymmetry.** About 60% of the storm's speed of advance, scaled by local wind strength, is added to the wind. That lies between the mariners' guides, which add all of it, and measurements, which suggest about half.
+- **Pressure and wind.** The Holland (1980) profile, with B chosen so the maximum wind matches the Atkinson and Holliday (1977) western North Pacific relation. That relation gives 1-min winds; they are converted to the 10-min mean of mariners' warnings with the WMO at-sea factor of 0.93. Surface wind is 85% of the gradient wind.
+- **Outer pressure field.** A broad envelope of up to 4 hPa puts the barometer about 3 hPa below normal 300 nm from the centre and 5 hPa below at 200 nm, as NP100 and the *Admiralty Manual of Navigation* describe.
+- **Inflow.** Winds spiral in at 5–25°. The angle is constant beyond 2.5 × Rmax, so a ship in the path sees a steady wind.
+- **Asymmetry.** About 60% of the speed of advance, scaled by local wind strength, is added to the wind.
 - **Recurvature.** Recurving storms slow while they turn, then speed up to about twice their earlier speed.
-- **Swell.** Swell comes from the direction of the centre out to 1,000 nm. It is confused within 2 × Rmax.
-- **Diurnal variation and errors.** There is an optional ±1 hPa semi-diurnal pressure variation and optional observation error.
+- **Swell.** It comes from the direction of the centre out to 1,000 nm, and is confused within 2 × Rmax.
+- **Daily pressure wave and reading errors.** ±1 hPa twice a day, and small errors in every observation. Both can be switched off on the open chart.
+- **The card's rings.** The barometer in an average storm of 960 hPa. Every storm here shares much the same outer field, so the card's range is better than it would be at sea. The handbook says so.
 
-## Project layout
+## Working on it
+
+There are no dependencies and nothing to install. The page is plain ES modules, which browsers load only over HTTP, so start the small server that comes with it. You need Node 20 or later.
+
+```bash
+npm start
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run build
+```
+
+`npm run build` puts the site in `dist/`, with the single-file edition as `dist/storm-card.html`.
 
 | Path | What it holds |
 |---|---|
-| `index.html`, `css/style.css` | The page and its styles |
-| `js/engine.js` | Storm model, ship, observations and the textbook analysis; no browser code |
-| `js/chart.js` | The storm chart |
-| `js/app.js` | Instruments, panels, drills and input |
-| `js/i18n.js` | English and Turkish text |
-| `sw.js`, `manifest.webmanifest`, `icon.svg` | Offline support and app install |
-| `tests/engine.test.js` | Engine tests |
+| `src/model/` | Storm, ship, textbook method, storm card, watches and debrief. Pure functions over plain objects; no browser code |
+| `src/chart/` | The chart, drawn on canvas |
+| `src/barograph.js` | The barograph |
+| `src/ui/` | The three modes, the worked solution and the handbook's figures |
+| `src/i18n/` | English and Turkish text |
+| `src/app.js` | Ties the page together |
+| `styles/`, `fonts/`, `icons/` | Look. Colours are CSS variables that the canvases read too |
+| `tools/` | Server, bundler and build |
+| `tests/` | Tests |
 
-## Run and test locally
+Among other things the tests play 160 watches to check that going by the book always beats staying hove to, that most wind shifts can be read by 4 hours, that a watch number always gives the same readings, and that both languages say the same things.
 
-There is no build step. Open `index.html` in a browser.
-
-Run the engine tests with Node 20 or later:
-
-```bash
-node --test tests/engine.test.js
-```
-
-The tests check the pressure and wind model, the diagnosis each scenario should give in both hemispheres, the avoiding-action angles, and that both languages have the same strings.
-
-## Deployment
-
-The workflow in `.github/workflows/pages.yml` runs the tests and publishes the site to GitHub Pages on every push to `main`. In the repository's **Settings → Pages**, **Source** must be set to **GitHub Actions**.
+Every push to `main` runs the tests and publishes `dist/` to GitHub Pages (`.github/workflows/pages.yml`). In **Settings → Pages**, **Source** must be **GitHub Actions**.
 
 ## Sources
 
@@ -84,7 +102,7 @@ The workflow in `.github/workflows/pages.yml` runs the tests and publishes the s
 - *Admiralty Manual of Navigation*, vol. 2, 1973, ch. 19.
 - Flynn, *Mariner's Tropical Cyclone Guide*, NHC Tropical Analysis and Forecast Branch, 2023: https://www.nhc.noaa.gov/marinersguide.pdf
 - NWS Service Change Notice 16-23, the tropical cyclone danger graphic that replaced the 1-2-3 rule in 2016.
-- Piddington, *The Sailor's Horn-Book for the Law of Storms*, 1848.
+- Piddington, *The Sailor's Horn-Book for the Law of Storms*, 1848, pp. 91–94 on the cards: https://archive.org/details/sailorshornbook01piddgoog
 - Holland (1980), *Monthly Weather Review* 108, 1212–1218.
 - Atkinson and Holliday (1977), *Monthly Weather Review* 105, 421–427.
 - Zhang and Uhlhorn (2012), *Monthly Weather Review* 140, 3587.
@@ -96,4 +114,4 @@ This is a training tool. It is not for navigation. At sea, follow official warni
 
 ## License
 
-AGPL-3.0. See [LICENSE](LICENSE).
+AGPL-3.0. See [LICENSE](LICENSE). The typefaces, Besley and Archivo, are under the SIL Open Font License; see `fonts/`.

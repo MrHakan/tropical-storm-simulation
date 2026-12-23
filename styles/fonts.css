@@ -1,0 +1,10 @@
+/* Besley, after the Clarendon of 1845, for names and verdicts. Archivo for everything that is read or
+   measured. Both are cut down to the Latin and Turkish letters used here; licences are in fonts/. */
+@font-face { font-family: Besley; src: url(../fonts/besley-latin.woff2) format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+20-7E, U+A0-FF, U+131, U+2013-2026, U+2032-2033, U+2212; }
+@font-face { font-family: Besley; src: url(../fonts/besley-turkish.woff2) format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+11E-11F, U+130, U+15E-15F; }
+@font-face { font-family: Besley; src: url(../fonts/besley-italic-latin.woff2) format("woff2"); font-style: italic; font-weight: 400 900; font-display: swap; unicode-range: U+20-7E, U+A0-FF, U+131, U+2013-2026, U+2032-2033, U+2212; }
+@font-face { font-family: Besley; src: url(../fonts/besley-italic-turkish.woff2) format("woff2"); font-style: italic; font-weight: 400 900; font-display: swap; unicode-range: U+11E-11F, U+130, U+15E-15F; }
+@font-face { font-family: Archivo; src: url(../fonts/archivo-latin.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 100%; font-display: swap; unicode-range: U+20-7E, U+A0-FF, U+131, U+2013-2026, U+2032-2033, U+2191, U+2193, U+2212; }
+@font-face { font-family: Archivo; src: url(../fonts/archivo-turkish.woff2) format("woff2"); font-weight: 400 700; font-stretch: 75% 100%; font-display: swap; unicode-range: U+11E-11F, U+130, U+15E-15F; }
+@font-face { font-family: Archivo; src: url(../fonts/archivo-italic-latin.woff2) format("woff2"); font-style: italic; font-weight: 400 700; font-stretch: 75% 100%; font-display: swap; unicode-range: U+20-7E, U+A0-FF, U+131, U+2013-2026, U+2032-2033, U+2212; }
+@font-face { font-family: Archivo; src: url(../fonts/archivo-italic-turkish.woff2) format("woff2"); font-style: italic; font-weight: 400 700; font-stretch: 75% 100%; font-display: swap; unicode-range: U+11E-11F, U+130, U+15E-15F; }
