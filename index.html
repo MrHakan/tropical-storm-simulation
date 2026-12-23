@@ -2,153 +2,59 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TRS Simulator: tropical revolving storm trainer</title>
-<meta name="description" content="Interactive tropical revolving storm trainer for deck officers and cadets. Veering and backing, Buys Ballot, dangerous and navigable semicircles, avoiding action. English and Turkish.">
-<meta name="theme-color" content="#0b1a2b">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Storm Card</title>
+<meta name="description" content="A tropical revolving storm trainer for deck officers and cadets. The storm is hidden: read the barometer, wind and swell, lay the storm card on the chart to find the centre, and choose the avoiding action. English and Turkish.">
+<meta name="theme-color" content="#f5e9c2">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow+Semi+Condensed:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/besley-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles/fonts.css">
+<link rel="stylesheet" href="styles/main.css">
+<script type="module" src="src/app.js"></script>
 </head>
-<body>
+<body data-mode="watch">
 <header class="top">
-  <div class="brand">
-    <svg class="mark" viewBox="-24 -24 48 48" width="40" height="40" aria-hidden="true"><circle r="6.5" fill="none" stroke="currentColor" stroke-width="3.2"/><path d="M0-6.5C8-8 15-15 16-23M0 6.5C-8 8-15 15-16 23" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
-    <div>
-      <h1 data-i18n="title">TRS Simulator</h1>
-      <p data-i18n="tagline"></p>
-    </div>
-  </div>
-  <div class="ctl">
-    <div class="seg" role="group" data-i18n-aria="hemi.aria"><button id="hN" data-i18n="hemi.N"></button><button id="hS" data-i18n="hemi.S"></button></div>
-    <div class="seg lang" role="group" data-i18n-aria="lang.aria"><button data-lang="en" lang="en">EN</button><button data-lang="tr" lang="tr">TR</button></div>
-    <button class="btn pri" id="play"></button>
-    <select id="rate" data-i18n-aria="rate.aria"><option value="0.25">0.25 h/s</option><option value="0.5" selected>0.5 h/s</option><option value="1">1 h/s</option><option value="2">2 h/s</option><option value="4">4 h/s</option></select>
-    <button class="btn" id="stepB" data-i18n="step"></button>
-    <span class="clock" id="clock"></span>
+  <p class="name">
+    <svg viewBox="-16 -16 32 32" width="28" height="28" aria-hidden="true"><circle r="13.5" fill="rgb(var(--horn) / .45)" stroke="currentColor" stroke-width="1.6"/><g fill="none" stroke="var(--magenta)" stroke-width="2.6" stroke-linecap="round"><circle r="3.6"/><path d="M3.6 0C4.5 5 1.5 8.5-3 9.5M-3.6 0C-4.5-5-1.5-8.5 3-9.5"/></g></svg>
+    <span data-t="title"></span>
+  </p>
+  <nav data-label="nav.modes">
+    <button type="button" data-act="mode" data-v="watch" data-t="mode.watch"></button>
+    <button type="button" data-act="mode" data-v="chart" data-t="mode.chart"></button>
+    <button type="button" data-act="mode" data-v="book" data-t="mode.book"></button>
+  </nav>
+  <div class="settings">
+    <span class="pair" role="group" data-label="nav.language"><button type="button" data-act="lang" data-v="en" lang="en" aria-label="English">EN</button><button type="button" data-act="lang" data-v="tr" lang="tr" aria-label="Türkçe">TR</button></span>
+    <button type="button" class="light" data-act="light"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.8a7.2 7.2 0 0 1 0 14.4z" fill="currentColor"/></svg><span></span></button>
   </div>
 </header>
 
-<main class="app">
-  <section class="mapcol">
-    <div class="mapbox" id="mapbox">
-      <canvas id="map" data-i18n-aria="map.aria"></canvas>
-      <div class="chips" id="layers">
-        <button data-k="heat" data-i18n="lay.heat"></button>
-        <button data-k="iso" data-i18n="lay.iso"></button>
-        <button data-k="wind"></button>
-        <button data-k="zones" data-i18n="lay.zones"></button>
-        <button data-k="track" data-i18n="lay.track"></button>
-        <button data-k="danger" data-i18n="lay.danger"></button>
-        <button data-k="hidden" class="hid" data-i18n="lay.hidden"></button>
-        <button data-k="cam"></button>
-      </div>
-      <div class="zoom"><button id="zin" data-i18n-aria="zoom.in">+</button><button id="zout" data-i18n-aria="zoom.out">−</button></div>
-      <div class="legend"><span data-i18n="legend"></span>
-        <div class="bands"><i style="background:#55779a"></i><i style="background:#e2a02c"></i><i style="background:#ec7028"></i><i style="background:#d6322c"></i><i style="background:#961844"></i></div>
-        <div class="tk"><span>22</span><span>34</span><span>48</span><span>64</span><span>90</span></div>
-      </div>
-      <div class="toast" id="toast" role="status"></div>
+<main id="desk">
+  <section class="sheet" data-label="nav.chart">
+    <canvas id="chart" role="img" data-label="chart.label"></canvas>
+    <div class="legendum">
+      <p class="water" id="water"></p>
+      <p class="clock" id="clock"></p>
+      <span class="pair" role="group" data-label="nav.hemisphere"><button type="button" data-act="hemi" data-v="N" data-t="hemi.N"></button><button type="button" data-act="hemi" data-v="S" data-t="hemi.S"></button></span>
     </div>
-
-    <div class="console">
-      <div class="inst">
-        <div class="read"><span class="lab" data-i18n="inst.baro"></span><b id="iP">—</b><small id="iPt"></small></div>
-        <div class="gfx spark"><canvas id="spark"></canvas></div>
-      </div>
-      <div class="inst">
-        <div class="gfx" id="rose" aria-hidden="true"></div>
-        <div class="read"><span class="lab" data-i18n="inst.wind"></span><b id="iW">—</b><small id="iWs"></small><small class="shift" id="iShift"></small></div>
-      </div>
-      <div class="inst">
-        <div class="gfx" id="helm" aria-hidden="true"></div>
-        <div class="read"><span class="lab" data-i18n="inst.ship"></span><b id="iS">—</b><small id="iSs"></small><small id="iRel"></small></div>
-      </div>
-      <button class="btn own meas" id="measure" data-i18n="obs.take"></button>
+    <div class="tools">
+      <button type="button" data-act="in" data-label="chart.in">+</button>
+      <button type="button" data-act="out" data-label="chart.out">−</button>
+      <button type="button" data-act="fit" data-label="chart.fit"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="10" r="2" fill="currentColor"/></svg></button>
     </div>
+    <div id="cardbar" class="cardbar" hidden></div>
+    <p id="say" role="status"></p>
   </section>
-
-  <aside class="panel">
-    <nav class="tabs" role="tablist">
-      <button role="tab" data-p="p-ana" aria-selected="true" data-i18n="tab.ana"></button>
-      <button role="tab" data-p="p-log" aria-selected="false" data-i18n="tab.log"></button>
-      <button role="tab" data-p="p-ship" aria-selected="false" data-i18n="tab.ship"></button>
-      <button role="tab" data-p="p-storm" aria-selected="false" data-i18n="tab.storm"></button>
-      <button role="tab" data-p="p-drill" aria-selected="false" data-i18n="tab.drill"></button>
-      <button role="tab" data-p="p-book" aria-selected="false" data-i18n="tab.book"></button>
-    </nav>
-
-    <section class="pane" id="p-ana" role="tabpanel">
-      <div id="drillOut"></div>
-      <ol class="steps" id="stepsOut"></ol>
-      <div id="truthOut"></div>
-    </section>
-
-    <section class="pane" id="p-log" role="tabpanel" hidden>
-      <div class="row">
-        <button class="btn own" id="meas2" data-i18n="obs.take"></button>
-        <label class="chk"><input type="checkbox" id="auto"> <span data-i18n="log.auto"></span></label>
-        <select id="autoInt" data-i18n-aria="log.int.aria"><option value="0.5" data-i18n="log.min30"></option><option value="1" data-i18n="log.h1"></option><option value="2" data-i18n="log.h2"></option><option value="3" data-i18n="log.h3"></option></select>
-      </div>
-      <h3 data-i18n="log.baro"></h3>
-      <div class="fig"><canvas id="cP"></canvas></div>
-      <h3 data-i18n="log.dir"></h3>
-      <p class="note" data-i18n="log.dirNote"></p>
-      <div class="fig"><canvas id="cD"></canvas></div>
-      <h3><span data-i18n="log.title"></span> <span class="count" id="logN">0</span></h3>
-      <div class="scroll"><table class="log"><thead><tr><th data-i18n="th.time"></th><th data-i18n="th.baro"></th><th data-i18n="th.dp"></th><th data-i18n="th.wind"></th><th data-i18n="th.kt"></th><th data-i18n="th.bft"></th><th data-i18n="th.shift"></th><th data-i18n="th.swell"></th></tr></thead><tbody id="logBody"></tbody></table></div>
-      <div class="row"><button class="btn" id="copyB" data-i18n="log.copy"></button><button class="btn" id="clrB" data-i18n="log.clear"></button></div>
-    </section>
-
-    <section class="pane" id="p-ship" role="tabpanel" hidden>
-      <div class="field"><label for="crs"><span data-i18n="ship.crs"></span> <output id="crsO"></output></label><input type="range" id="crs" min="0" max="359" step="1">
-        <div class="row adj"><button class="btn" data-d="-10">−10°</button><button class="btn" data-d="-1">−1°</button><button class="btn" data-d="1">+1°</button><button class="btn" data-d="10">+10°</button></div></div>
-      <div class="field"><label for="spd"><span data-i18n="ship.spd"></span> <output id="spdO"></output></label><input type="range" id="spd" min="0" max="20" step="0.5"></div>
-      <div class="row"><button class="btn" id="hove" data-i18n="ship.hove"></button><button class="btn" id="full" data-i18n="ship.full"></button></div>
-      <h3 data-i18n="ship.put"></h3>
-      <div class="row" id="putRow"></div>
-      <div class="card" id="ruleCard" hidden><p id="ruleTxt"></p><button class="btn" id="ruleOff" data-i18n="s4.stop"></button></div>
-      <dl class="kv" id="shipKv"></dl>
-      <p class="note" data-i18n="ship.note"></p>
-    </section>
-
-    <section class="pane" id="p-storm" role="tabpanel" hidden>
-      <div class="field"><label for="pc"><span data-i18n="storm.pc"></span> <output id="pcO"></output></label><input type="range" id="pc" min="920" max="1000" step="1"></div>
-      <div id="stInfo" class="card"></div>
-      <div class="field"><label for="rmax"><span data-i18n="storm.rmax"></span> <output id="rmaxO"></output></label><input type="range" id="rmax" min="10" max="60" step="1"></div>
-      <div class="field"><label for="hd"><span data-i18n="storm.hd"></span> <output id="hdO"></output></label><input type="range" id="hd" min="0" max="359" step="1"></div>
-      <div class="field"><label for="sv"><span data-i18n="storm.sv"></span> <output id="svO"></output></label><input type="range" id="sv" min="0" max="25" step="1"></div>
-      <label class="chk"><input type="checkbox" id="rec"> <span data-i18n="storm.rec"></span></label>
-      <div class="field"><label for="recAt"><span data-i18n="storm.recAt"></span> <output id="recAtO"></output></label><input type="range" id="recAt" min="0" max="72" step="1"></div>
-      <label class="chk"><input type="checkbox" id="diur"> <span data-i18n="storm.diur"></span></label>
-      <label class="chk"><input type="checkbox" id="noise"> <span data-i18n="storm.noise"></span></label>
-      <p class="note" data-i18n="storm.drag"></p>
-      <p class="note" data-i18n="storm.model"></p>
-    </section>
-
-    <section class="pane" id="p-drill" role="tabpanel" hidden>
-      <div class="card feature">
-        <h3 data-i18n="dr.title"></h3>
-        <p data-i18n="dr.text"></p>
-        <div class="row"><button class="btn own" id="drillB" data-i18n="dr.start"></button><span class="score"><span data-i18n="dr.score"></span> <b id="scoreO">0/0</b></span><button class="btn ghost" id="scoreReset" data-i18n="dr.reset"></button></div>
-      </div>
-      <h3 data-i18n="dr.scn"></h3>
-      <p class="note" data-i18n="dr.scnNote"></p>
-      <div class="scen" id="scnList"></div>
-      <label class="chk"><input type="checkbox" id="hidChk"> <span data-i18n="dr.hidden"></span></label>
-      <div class="row"><button class="btn" id="resetB" data-i18n="dr.restart"></button></div>
-    </section>
-
-    <section class="pane book" id="p-book" role="tabpanel" hidden></section>
-  </aside>
+  <section class="drum" data-label="nav.barograph">
+    <dl id="instruments"></dl>
+    <canvas id="drum" role="img" data-label="baro.label"></canvas>
+  </section>
+  <aside id="panel" class="panel" tabindex="-1" data-label="nav.panel"></aside>
 </main>
 
-<script src="js/engine.js"></script>
-<script src="js/i18n.js"></script>
-<script src="js/chart.js"></script>
-<script src="js/app.js"></script>
+<article id="book" class="book"></article>
 </body>
 </html>
